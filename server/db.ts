@@ -36,9 +36,9 @@ export async function verifyDatabase() {
   const {
     rows: [row],
   } = await db.query(
-    "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='email_codes' AND column_name='confirmed') AS codes",
+    "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='accounts' AND column_name='activity_version') AS ready",
   );
-  if (row.schema !== "daymark" || row.role !== "daymark_api" || !row.codes)
+  if (row.schema !== "daymark" || row.role !== "daymark_api" || !row.ready)
     throw Error("Supabase schema or role mismatch");
 }
 export async function transaction<T>(run: (c: pg.PoolClient) => Promise<T>) {

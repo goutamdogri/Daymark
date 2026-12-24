@@ -2,6 +2,16 @@
 
 Daymark stores private accounts and daily logs in Supabase PostgreSQL. The Node API owns authentication and sends six-digit verification and recovery codes through Gmail SMTP. React never receives database or Gmail credentials.
 
+## Timer and history
+
+Start a timer from Today with a title or repeat a recent activity. Pause to exclude a break. Switch ends the current session and starts another at the same instant. Stop saves the session immediately. Choose **Add results or edit** to record outcomes, notes, project, category and tags. Daymark flags sessions with at least eight active hours for review.
+
+Timers use server time. Keep an internet connection for timer actions. Closing a tab leaves the timer running. Open tabs sync changes through BroadcastChannel. Other devices check on focus and every 30 seconds while visible. A stale action refreshes the timer without applying the change twice.
+
+History lists finished activities. Search titles and notes or combine project, category and tag filters. Choose a project to archive it or restore it. Archiving hides it from repeat suggestions and project autocomplete while keeping its history. Editing preserves breaks, and duplicating shifts a copy to a new time for review. Undo is available for the most recent deletion until another deletion or a page reload. Deleted entries remain soft-deleted in PostgreSQL.
+
+The database stores each activity’s active intervals in a PostgreSQL timestamp multirange. Each interval includes its start and excludes its end. Today counts only the portion inside the browser’s local calendar day. History totals include all matching sessions. Results count once on the last active day.
+
 ## Run locally
 
 Use Node.js 24 or 26. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:5173). Keep .env and .env.database private. The development and production commands load both files. Exported variables take precedence.

@@ -18,9 +18,10 @@ const email = randomUUID() + "@example.org";
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
   try {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 1280, height: 820 },
     });
+    const page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on("pageerror", console.error);
     await page.goto(base);
@@ -67,8 +68,67 @@ try {
     await page.waitForSelector("article");
     await page.reload();
     await page.waitForSelector("article");
+    await page.fill('[aria-label="Timer activity"]', "Read docs");
+    await click("Start timer");
+    const second = await page.context().newPage();
+    await second.goto(base);
+    await second.getByRole("button", { name: "Pause" }).click();
+    await page.getByRole("button", { name: "Resume" }).waitFor();
+    await second.close();
+    await page.bringToFront();
+    await page.getByRole("button", { name: "Resume" }).waitFor();
+    const pausedTime = await page.locator(".tracker time").innerText();
+    await page.reload();
+    await page.getByRole("button", { name: "Resume" }).waitFor();
+    assert.equal(await page.locator(".tracker time").innerText(), pausedTime);
+    await click("Resume");
+    await page.getByRole("button", { name: "Pause" }).waitFor();
+    await click("Switch");
+    await page.fill('[aria-label="Timer activity"]', "Review notes");
+    await click("Switch now");
+    await page.getByRole("heading", { name: "Review notes" }).first().waitFor();
+    await click("Stop");
+    await page.getByRole("button", { name: "Start timer" }).waitFor();
+    await click("History");
+    await page.fill('[aria-label="Search history"]', "Read docs");
+    await click("Edit Read docs");
+    assert.equal(await page.locator("input[name=start]").count(), 2);
+    await page.fill("input[name=project]", "Daymark");
+    await page.fill("input[name=category]", "Learning");
+    await page.fill("input[name=tags]", "reading, research");
+    await page.fill("input[name=notes]", "Multiranges");
+    await click("Save changes");
+    await page.getByText("Multiranges").waitFor();
+    await page.selectOption('select[aria-label="Project"]', "Daymark");
+    await page.selectOption('select[aria-label="Tag"]', "reading");
+    await click("Archive project");
+    await page.getByRole("button", { name: "Restore project" }).waitFor();
+    await click("Delete Read docs");
+    await click("Undo");
+    await page.getByRole("button", { name: "Edit Read docs" }).waitFor();
+    await click("Duplicate Read docs");
+    await page.fill("input[name=title]", "Duplicate reading");
+    await page.locator("input[name=start]").first().fill("2023-02-01T01:00");
+    await page.locator("input[name=end]").first().fill("2023-02-01T01:30");
+    await page.getByRole("button", { name: "Remove interval" }).last().click();
+    await click("Save activity");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    await click("Clear");
+    await page.getByRole("heading", { name: "Duplicate reading" }).waitFor();
+    await click("Today");
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByText("8 problems").first().waitFor();
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await click("Edit Practice arrays");
+    assert.ok(
+      await page.evaluate(() => {
+        const d = document.querySelector("dialog")!;
+        return d.scrollWidth <= d.clientWidth;
+      }),
+    );
+    await click("Cancel");
     await click("Account");
     await page.getByText(email, { exact: false }).waitFor();
     assert.ok(

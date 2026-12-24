@@ -119,6 +119,112 @@ test("private log, rotation, revocation and recovery", async (t) => {
       .status,
     403,
   );
+  const history = async () =>
+    (await call("history", undefined, first.access)).json();
+  const act = (action: string, version: string, title = "Focus") =>
+    call("timer", { action, version, title }, first.access);
+  const initial = await history();
+  assert.equal(
+    (await call("history?known=" + initial.snapshot, undefined, first.access))
+      .status,
+    204,
+  );
+  const starts = await Promise.all([
+    act("start", initial.version),
+    act("start", initial.version),
+  ]);
+  assert.deepEqual(starts.map((r) => r.status).sort(), [200, 409]);
+  const running = await history();
+  assert.equal(running.entries[0].state, "running");
+  assert.equal(
+    (await (await call("history", undefined, other.access)).json()).entries
+      .length,
+    0,
+  );
+  assert.equal((await act("pause", running.version)).status, 200);
+  assert.equal((await act("pause", running.version)).status, 409);
+  const paused = await history();
+  const pauseEnd = paused.entries[0].end_at;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const lunch = {
+    ...entry,
+    title: "Lunch",
+    start_at: pauseEnd,
+    end_at: new Date().toISOString(),
+  };
+  assert.equal((await call("entries", lunch, first.access)).status, 204);
+  assert.equal((await act("resume", paused.version)).status, 200);
+  const resumed = await history();
+  const switched = await act("switch", resumed.version, "Review");
+  assert.equal(switched.status, 200);
+  const after = await history();
+  assert.equal((await act("stop", resumed.version)).status, 409);
+  assert.equal(after.entries[0].title, "Review");
+  const focus = after.entries.find((e: any) => e.title === "Focus");
+  assert.equal(focus.intervals.length, 2);
+  assert.equal(focus.intervals[0].end_at, pauseEnd);
+  assert.ok(
+    Date.parse(focus.intervals[1].start_at) >= Date.parse(lunch.end_at),
+  );
+  assert.equal(focus.end_at, after.entries[0].start_at);
+  assert.equal((await act("stop", after.version)).status, 200);
+  assert.equal((await act("start", initial.version)).status, 409);
+  const change = {
+    ...focus,
+    title: "Deep work",
+    project: "Study",
+    category: "Work",
+    tags: ["quiet"],
+  };
+  assert.equal((await call("entries", change, other.access)).status, 409);
+  assert.equal((await call("entries", change, first.access)).status, 204);
+  assert.equal((await call("entries", change, first.access)).status, 409);
+  const updated = (await history()).entries.find((e: any) => e.id === focus.id);
+  assert.equal(updated.title, "Deep work");
+  assert.equal(
+    (
+      await call(
+        "entries",
+        {
+          ...updated,
+          intervals: [{ start_at: focus.start_at, end_at: focus.end_at }],
+        },
+        first.access,
+      )
+    ).status,
+    409,
+  );
+  const hidden = await call(
+    "entries/visibility",
+    { ...updated, restore: false },
+    first.access,
+  );
+  assert.equal(hidden.status, 200);
+  assert.equal(
+    (await history()).entries.some((e: any) => e.id === focus.id),
+    false,
+  );
+  assert.equal(
+    (
+      await call(
+        "entries/visibility",
+        { ...(await hidden.json()), restore: true },
+        first.access,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call(
+        "projects/archive",
+        { project: "Study", archive: true },
+        first.access,
+      )
+    ).status,
+    204,
+  );
+  assert.deepEqual((await history()).archived, ["Study"]);
   const rotated = await call("auth/refresh", {}, "", first.cookie);
   assert.equal(rotated.status, 200);
   const fresh = (await rotated.json()).access;

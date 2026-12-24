@@ -24,12 +24,12 @@ By Friday you have logged 4 hours and solved 8 problems. The weekly report shows
 
 ## What each report shows
 
-| Period | Default view | Review question |
-|---|---|---|
-| Day | Timeline and breaks | Where did my time go? |
-| Week | Daily bars and goal totals | Which days moved me toward my goals? |
-| Month | Calendar and weekly totals | How consistently did I practice? |
-| Year | Monthly trends by project | How did my priorities change? |
+| Period | Default view                                       | Review question                                   |
+| ------ | -------------------------------------------------- | ------------------------------------------------- |
+| Day    | Timeline and breaks                                | Where did my time go?                             |
+| Week   | Daily bars and goal totals                         | Which days moved me toward my goals?              |
+| Month  | Calendar and weekly totals                         | How consistently did I practice?                  |
+| Year   | Monthly trends by project                          | How did my priorities change?                     |
 | Custom | Inclusive start and end dates, adjustable grouping | What happened during this project or exam period? |
 
 Use one calculation for every view. Show active time, distinct sessions, active days, average time per selected day including zero days, and compatible outcome totals. Count a session once across pauses. Present missing outcome data as unrecorded. Never add different units together.

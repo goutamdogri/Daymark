@@ -1,3 +1,4 @@
+import { activities } from "./activities.ts";
 import express, { type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
@@ -20,20 +21,6 @@ const email = z
 const password = z.string().min(12).max(256);
 const credentials = z.object({ email, password });
 const challengeSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const entry = z.object({
-  title: z.string().trim().min(1).max(150),
-  notes: z.string().max(4000),
-  start_at: z.iso.datetime(),
-  end_at: z.iso.datetime(),
-  outcomes: z
-    .array(
-      z.object({
-        unit: z.string().trim().min(1).max(64),
-        value: z.number().min(0).max(1e12),
-      }),
-    )
-    .max(20),
-});
 const invalid = (res: Response) =>
   res.status(401).json({ error: "Please sign in again." });
 export function createApp(
@@ -110,24 +97,18 @@ export function createApp(
             [address],
           );
           if (purpose === "verify" && account.rowCount)
-            return res
-              .status(409)
-              .json({
-                error: "This email is already registered. Sign in to continue.",
-              });
-          if (purpose === "reset" && !account.rowCount)
-            return res
-              .status(404)
-              .json({
-                error:
-                  "No account found with this email. Create an account first.",
-              });
-          return res
-            .status(429)
-            .json({
-              error:
-                "A code was requested recently. Wait one minute before requesting another.",
+            return res.status(409).json({
+              error: "This email is already registered. Sign in to continue.",
             });
+          if (purpose === "reset" && !account.rowCount)
+            return res.status(404).json({
+              error:
+                "No account found with this email. Create an account first.",
+            });
+          return res.status(429).json({
+            error:
+              "A code was requested recently. Wait one minute before requesting another.",
+          });
         }
 
         try {
@@ -316,59 +297,7 @@ export function createApp(
     else await db.query("DELETE FROM sessions WHERE id=$1", [id]);
     res.clearCookie("refresh", cookie).sendStatus(204);
   });
-  app.get("/api/entries", async (req, res) => {
-    const from = z.iso.datetime().parse(req.query.from),
-      to = z.iso.datetime().parse(req.query.to);
-    if (
-      Date.parse(to) <= Date.parse(from) ||
-      Date.parse(to) - Date.parse(from) > 26 * 3600000
-    )
-      return res.sendStatus(400);
-    res.json(
-      (
-        await db.query(
-          "SELECT id,title,notes,start_at,end_at,outcomes FROM entries WHERE owner=$1 AND start_at<$3 AND end_at>$2 ORDER BY start_at DESC",
-          [res.locals.session.owner, from, to],
-        )
-      ).rows,
-    );
-  });
-  app.post("/api/entries", async (req, res) => {
-    const e = entry.parse(req.body),
-      owner = res.locals.session.owner;
-    if (
-      Date.parse(e.end_at) <= Date.parse(e.start_at) ||
-      Date.parse(e.end_at) > Date.now()
-    )
-      return res.status(400).json({
-        error: "Choose a finish after the start and no later than now.",
-      });
-    const saved = await transaction(async (c) => {
-      await c.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [owner]);
-      const clash = await c.query(
-        "SELECT 1 FROM entries WHERE owner=$1 AND start_at<$3 AND end_at>$2 LIMIT 1",
-        [owner, e.start_at, e.end_at],
-      );
-      if (clash.rowCount) return false;
-      await c.query(
-        "INSERT INTO entries(owner,title,notes,start_at,end_at,outcomes) VALUES($1,$2,$3,$4,$5,$6)",
-        [
-          owner,
-          e.title,
-          e.notes,
-          e.start_at,
-          e.end_at,
-          JSON.stringify(e.outcomes),
-        ],
-      );
-      return true;
-    });
-    if (!saved)
-      return res
-        .status(409)
-        .json({ error: "This time overlaps another activity." });
-    res.sendStatus(204);
-  });
+  activities(app);
   app.use("/api", (_req, res) => res.sendStatus(404));
   const errors: express.ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof z.ZodError || err.status === 400 || err.status === 413)
