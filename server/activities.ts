@@ -16,12 +16,13 @@ const interval = z.object({
   start_at: z.iso.datetime({ offset: true }),
   end_at: z.iso.datetime({ offset: true }),
 });
+const resultName = z.string().trim().min(1).max(64);
 const entry = metadata.extend({
   notes: z.string().max(4000),
   outcomes: z
     .array(
       z.object({
-        unit: z.string().trim().min(1).max(64),
+        unit: resultName,
         value: z.number().min(0).max(1e12),
       }),
     )
@@ -91,13 +92,44 @@ export function activities(app: Express) {
     const {
       rows: [data],
     } = await db.query(
-      `SELECT activity_version AS snapshot,timer_version AS version,archived_projects AS archived,clock_timestamp() AS now,
+      `SELECT activity_version AS snapshot,timer_version AS version,archived_projects AS archived,result_templates AS templates,clock_timestamp() AS now,
  COALESCE((SELECT json_agg(e ORDER BY e.start_at DESC) FROM (SELECT ${columns} FROM entries WHERE owner=$1 AND deleted_at IS NULL) e),'[]') AS entries
  FROM accounts WHERE id=$1 AND activity_version IS DISTINCT FROM $2::uuid`,
       [res.locals.session.owner, known],
     );
     if (!data) return res.sendStatus(204);
     res.json(data);
+  });
+  app.post("/api/result-templates", async (req, res) => {
+    const owner = res.locals.session.owner;
+    const { name, pinned } = z
+      .object({ name: resultName, pinned: z.boolean() })
+      .parse(req.body);
+    const templates = await locked(owner, async (c) => {
+      const {
+        rows: [account],
+      } = await c.query<{ result_templates: string[] }>(
+        "SELECT result_templates FROM accounts WHERE id=$1",
+        [owner],
+      );
+      const names = account.result_templates;
+      const index = names.findIndex(
+        (n) => n.toLowerCase() === name.toLowerCase(),
+      );
+      if (pinned && index === -1) {
+        if (names.length >= 100)
+          throw new Conflict(
+            "Unpin a template before saving another. You can pin up to 100.",
+          );
+        names.unshift(name);
+      } else if (!pinned && index !== -1) names.splice(index, 1);
+      await c.query("UPDATE accounts SET result_templates=$2 WHERE id=$1", [
+        owner,
+        names,
+      ]);
+      return names;
+    });
+    res.json(templates);
   });
   app.post("/api/timer", async (req, res) => {
     const owner = res.locals.session.owner;

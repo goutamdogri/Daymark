@@ -68,6 +68,23 @@ try {
     await page.waitForSelector("article");
     await page.reload();
     await page.waitForSelector("article");
+    await click("Log activity");
+    await click("+ Add result");
+    await page.fill("[name=unit1]", "PROB");
+    await page.getByRole("option", { name: /problems/ }).waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.inputValue("[name=unit1]"), "problems");
+    assert.equal(await page.inputValue("[name=value1]"), "");
+    await click("Pin result as template");
+    await page.getByRole("button", { name: "Use template problems" }).waitFor();
+    await click("Cancel");
+    await page.reload();
+    await click("Log activity");
+    await click("Use template problems");
+    assert.equal(await page.inputValue("[name=unit1]"), "problems");
+    assert.equal(await page.inputValue("[name=value1]"), "");
+    await click("Cancel");
     await page.fill('[aria-label="Timer activity"]', "Read docs");
     await click("Start timer");
     const second = await page.context().newPage();
@@ -122,6 +139,14 @@ try {
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
     await click("Edit Practice arrays");
+    await click("Unpin template problems");
+    await page
+      .getByRole("button", { name: "Use template problems" })
+      .waitFor({ state: "hidden" });
+    assert.equal(await page.inputValue("[name=value1]"), "8");
+    await click("+ Add result");
+    await page.getByRole("option", { name: /problems/ }).click();
+    assert.equal(await page.inputValue("[name=unit2]"), "problems");
     assert.ok(
       await page.evaluate(() => {
         const d = document.querySelector("dialog")!;

@@ -12,6 +12,10 @@ History lists finished activities. Search titles and notes or combine project, c
 
 The database stores each activity’s active intervals in a PostgreSQL timestamp multirange. Each interval includes its start and excludes its end. Today counts only the portion inside the browser’s local calendar day. History totals include all matching sessions. Results count once on the last active day.
 
+## Result templates
+
+Choose **+ Add result** and type part of a result name to search your previously logged results. Select a suggestion or use the arrow keys and Enter. Star a name to pin it to your account immediately, even if you cancel the activity. Select a pinned name to enter a fresh amount. Unpinning removes the shortcut and keeps historical results intact.
+
 ## Run locally
 
 Use Node.js 24 or 26. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:5173). Keep .env and .env.database private. The development and production commands load both files. Exported variables take precedence.

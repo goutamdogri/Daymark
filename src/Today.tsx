@@ -517,6 +517,13 @@ export default function Today({
             <Editor
               draft={draft}
               entries={entries}
+              templates={data.templates}
+              onTemplates={(templates) => {
+                set((previous) =>
+                  previous ? { ...previous, templates } : previous,
+                );
+                void sync();
+              }}
               close={(saved) => {
                 edit(undefined);
                 if (saved) {

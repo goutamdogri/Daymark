@@ -1,3 +1,4 @@
+import ResultFields from "./ResultFields";
 import { useRef, useEffect, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
 import { api } from "./api";
@@ -7,10 +8,14 @@ export type Draft = { entry?: Entry; duplicate?: boolean; day: string };
 export default function Editor({
   draft,
   entries,
+  templates,
+  onTemplates,
   close,
 }: {
   draft: Draft;
   entries: Entry[];
+  templates: string[];
+  onTemplates: (names: string[]) => void;
   close: (saved?: boolean) => void;
 }) {
   const { entry: e, duplicate, day } = draft;
@@ -19,7 +24,7 @@ export default function Editor({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
-  const [fields, setFields] = useState(e?.outcomes.map((_, i) => i + 1) ?? []);
+  const [pinning, setPinning] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, fail] = useState("");
   const [byMinutes, toggle] = useState(false);
@@ -62,7 +67,7 @@ export default function Editor({
     );
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (conflict || busy) return;
+    if (conflict || busy || pinning) return;
     const f = new FormData(event.currentTarget);
     setBusy(true);
     try {
@@ -84,7 +89,7 @@ export default function Editor({
           start_at: new Date(t.start).toISOString(),
           end_at: new Date(t.end).toISOString(),
         })),
-        outcomes: fields.map((id) => ({
+        outcomes: f.getAll("resultId").map((id) => ({
           unit: f.get("unit" + id),
           value: Number(f.get("value" + id)),
         })),
@@ -258,51 +263,20 @@ export default function Editor({
             placeholder="Optional reflection"
           />
         </label>
-        {fields.map((id) => (
-          <div className="row" key={id}>
-            <label>
-              Result
-              <input
-                name={"unit" + id}
-                required
-                maxLength={64}
-                defaultValue={e?.outcomes[id - 1]?.unit}
-                placeholder="Pages read"
-              />
-            </label>
-            <label>
-              Amount
-              <input
-                name={"value" + id}
-                type="number"
-                min="0"
-                step="any"
-                required
-                defaultValue={e?.outcomes[id - 1]?.value}
-              />
-            </label>
-            <button
-              type="button"
-              aria-label="Remove result"
-              onClick={() => setFields(fields.filter((i) => i !== id))}
-            >
-              <Trash2 size={18} />
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          disabled={fields.length >= 20}
-          onClick={() => setFields([...fields, (fields.at(-1) ?? 0) + 1])}
-        >
-          + Add result
-        </button>
+        <ResultFields
+          entries={entries}
+          initial={e?.outcomes ?? []}
+          templates={templates}
+          onTemplates={onTemplates}
+          pinning={pinning}
+          setPinning={setPinning}
+        />
         {error && <div role="alert">{error}</div>}
         <div className="row">
           <button type="button" disabled={busy} onClick={() => close()}>
             Cancel
           </button>
-          <button className="primary" disabled={busy || !!conflict}>
+          <button className="primary" disabled={busy || pinning || !!conflict}>
             {editing ? "Save changes" : "Save activity"}
           </button>
         </div>

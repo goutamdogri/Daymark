@@ -1,0 +1,92 @@
+.result-fields {
+  margin-top: 20px;
+  border-block: 1px solid #dfebe5;
+  padding: 16px 0;
+}
+.templates {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.templates span {
+  display: flex;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #e7f2eb;
+}
+.templates button {
+  padding: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.templates span button + button {
+  border-left: 1px solid #d0dfd6;
+}
+.result-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(75px, 24%) 34px;
+  gap: 8px;
+  align-items: end;
+  margin-top: 12px;
+}
+.result-row label {
+  display: block;
+  margin: 0;
+}
+.result-row button {
+  height: 46px;
+  border-radius: 10px;
+}
+.result-row button:hover,
+.pin-name[aria-pressed="true"] {
+  background: #e7f2eb;
+}
+.card .result-row input {
+  margin-bottom: 0;
+}
+.card .result-row input[type="hidden"] {
+  display: none;
+}
+.result-name {
+  position: relative;
+}
+.result-options {
+  position: absolute;
+  bottom: 51px;
+  left: 0;
+  z-index: 2;
+  width: max(100%, min(265px, 75vw));
+  max-height: 175px;
+  overflow: auto;
+  border: 1px solid #d6ded9;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 20px #1433281c;
+  padding: 4px;
+}
+.result-options [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.result-options [role="option"]:hover,
+.result-options [aria-selected="true"] {
+  background: #e7f2eb;
+}
+@media (max-width: 480px) {
+  .result-row {
+    gap: 3px;
+    grid-template-columns: minmax(0, 1fr) 32px 26% 30px;
+  }
+  .result-row input {
+    padding: 12px 6px;
+  }
+}

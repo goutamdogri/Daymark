@@ -18,6 +18,7 @@ export type Snapshot = {
   version: string;
   entries: Entry[];
   archived: string[];
+  templates: string[];
   now: string;
 };
 export const local = (d: Date) =>

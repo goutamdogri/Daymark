@@ -129,6 +129,17 @@ test("private log, rotation, revocation and recovery", async (t) => {
       .status,
     204,
   );
+  const pin = (name: string, pinned: boolean) =>
+    call("result-templates", { name, pinned }, first.access);
+  assert.deepEqual(await (await pin(" problems ", true)).json(), ["problems"]);
+  assert.deepEqual(await (await pin("Problems", true)).json(), ["problems"]);
+  assert.deepEqual((await history()).templates, ["problems"]);
+  assert.deepEqual(
+    (await (await call("history", undefined, other.access)).json()).templates,
+    [],
+  );
+  assert.deepEqual(await (await pin("problems", false)).json(), []);
+  assert.equal((await pin(" ", true)).status, 400);
   const starts = await Promise.all([
     act("start", initial.version),
     act("start", initial.version),
