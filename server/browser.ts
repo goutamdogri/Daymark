@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createApp } from "./app.ts";
@@ -132,7 +133,71 @@ try {
     await page.locator("dialog").waitFor({ state: "hidden" });
     await click("Clear");
     await page.getByRole("heading", { name: "Duplicate reading" }).waitFor();
+    await click("Reports");
+    await page.getByText("Daily trend").waitFor();
+    assert.equal(await page.locator(".rp-bars button").count(), 7);
+    await page.locator(".rp-bars button:enabled").last().click();
+    await page.getByText("Clear selection").waitFor();
+    await click("Clear selection");
+    await click("Table");
+    await page.locator(".rp-graph table").waitFor();
+    await click("Chart");
+    await click("Day");
+    await page.getByText("Daily timeline").waitFor();
+    await click("Month");
+    await page.locator(".rp-calendar").waitFor();
+    await click("Year");
+    assert.equal(await page.locator(".rp-bars button").count(), 12);
+    await click("Custom");
+    await page.getByLabel("Report start").fill("2023-02-01");
+    await page.getByLabel("Report end").fill("2023-02-28");
+    await page.getByLabel("Group by").selectOption("Week");
+    await page.getByLabel("Compare with").selectOption("Custom dates");
+    await page.getByLabel("Comparison start").fill("2023-01-01");
+    await page.getByLabel("Comparison end").fill("2023-01-31");
+    await page.getByLabel("Report project").selectOption("Daymark");
+    await page.getByLabel("Report tag").selectOption("reading");
+    await page.locator(".rp-breakdown button").first().click();
+    assert.equal(await page.locator(".rp-details tbody tr").count(), 1);
+    await click("Edit Duplicate reading");
+    await page.fill("input[name=notes]", "Updated through reports");
+    await click("Save changes");
+    await page.getByText("Updated through reports").waitFor();
+    assert.equal(await page.getByLabel("Report tag").inputValue(), "reading");
+    const download = page.waitForEvent("download");
+    await click("Export CSV");
+    const file = await download;
+    const exported = await readFile(await file.path(), "utf8");
+    assert.ok(exported.includes("Updated through reports"));
+    assert.ok(exported.includes("00:30:00"));
+    assert.ok(!exported.includes("Practice arrays"));
+    await click("Clear filters");
+    await page.getByLabel("Compare with").selectOption("Previous period");
+    await click("Week");
+    await page.getByLabel("Chart metric").selectOption("problems");
+    await page
+      .locator(".rp-bars button")
+      .filter({ hasText: "8" })
+      .first()
+      .waitFor();
+    await page.getByLabel("Search report").fill("no such entry");
+    await page
+      .getByText("No activities match this period and filters.")
+      .waitFor();
+    assert.ok(
+      await page.getByRole("button", { name: "Export CSV" }).isDisabled(),
+    );
+    await click("Clear filters");
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const period of ["Day", "Week", "Month", "Year", "Custom"]) {
+      await click(period);
+      assert.ok(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+        period + " overflows",
+      );
+    }
     await click("Today");
+
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByText("8 problems").first().waitFor();
     assert.ok(

@@ -16,6 +16,14 @@ The database stores each activity’s active intervals in a PostgreSQL timestamp
 
 Choose **+ Add result** and type part of a result name to search your previously logged results. Select a suggestion or use the arrow keys and Enter. Star a name to pin it to your account immediately, even if you cancel the activity. Select a pinned name to enter a fresh amount. Unpinning removes the shortcut and keeps historical results intact.
 
+## Reports
+
+Open **Reports** to review a day, Monday–Sunday week, month, year or inclusive custom date range. Use the arrows to browse calendar periods. Filter by project, category, tag, title or notes. Choose a chart metric to switch between active time and a recorded result. The monthly calendar includes weekly totals, and the yearly time chart breaks months down by project.
+
+Reports use the signed-in account’s activity snapshot and the browser’s local calendar. The daily average includes elapsed days with zero activity. Comparisons use the previous calendar period, matched to the current local time for ongoing periods. Custom dates default to the preceding equal number of days. Select **Custom dates** under **Compare with** to override the baseline.
+
+Select a bar, calendar cell, timeline activity or category to narrow the activity table. Edit a finished activity directly there. **Export CSV** downloads those rows with clipped UTC intervals, exact active milliseconds and separate columns per result name. A blank result means unrecorded. **Clear selection** returns to all filtered rows.
+
 ## Run locally
 
 Use Node.js 24 or 26. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:5173). Keep .env and .env.database private. The development and production commands load both files. Exported variables take precedence.

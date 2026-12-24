@@ -1,3 +1,4 @@
+import Reports from "./Reports";
 import {
   useEffect,
   useRef,
@@ -19,6 +20,7 @@ import {
   Copy,
   Trash2,
   History,
+  ChartColumn,
   CalendarDays,
   Timer,
   Archive,
@@ -47,6 +49,7 @@ export default function Today({
   user: Session;
   brand: ReactNode;
 }) {
+  const [reports, showReports] = useState(false);
   const [data, set] = useState<Snapshot>();
   const [now, tick] = useState(Date.now);
   const [selected, select] = useState(""),
@@ -112,17 +115,19 @@ export default function Today({
   end.setDate(end.getDate() + 1);
   const active = (e: Entry) =>
     history ? elapsed(e, now) : elapsed(e, now, +start, +end);
-  const matches = entries.filter((e) =>
-    history
-      ? e.state === "finished" &&
-        (!project || e.project === project) &&
-        (!category || e.category === category) &&
-        (!tag || e.tags.includes(tag)) &&
-        [e.title, e.notes].some((s) =>
-          s.toLowerCase().includes(search.trim().toLowerCase()),
-        )
-      : active(e) > 0,
-  );
+  const matches = reports
+    ? []
+    : entries.filter((e) =>
+        history
+          ? e.state === "finished" &&
+            (!project || e.project === project) &&
+            (!category || e.category === category) &&
+            (!tag || e.tags.includes(tag)) &&
+            [e.title, e.notes].some((s) =>
+              s.toLowerCase().includes(search.trim().toLowerCase()),
+            )
+          : active(e) > 0,
+      );
   const archived = data?.archived ?? [];
   const projects = unique([...entries.map((e) => e.project), ...archived]),
     categories = unique(entries.map((e) => e.category)),
@@ -195,8 +200,11 @@ export default function Today({
   }
   const last = entries.find((e) => e.id === finished);
   const time = timer ? elapsed(timer, now) : 0;
-  const open = (e: Entry, duplicate = false) =>
-    edit({ day: history ? today : day, entry: e, duplicate });
+  const open = useCallback(
+    (e: Entry, duplicate = false) =>
+      edit({ day: history ? today : day, entry: e, duplicate }),
+    [history, today, day],
+  );
   return (
     <main className="home">
       <header>
@@ -208,8 +216,9 @@ export default function Today({
           {[false, true].map((h) => (
             <button
               key={String(h)}
-              aria-pressed={history === h}
+              aria-pressed={!reports && history === h}
               onClick={() => {
+                showReports(false);
                 browse(h);
                 select("");
               }}
@@ -218,8 +227,12 @@ export default function Today({
               {h ? "History" : "Today"}
             </button>
           ))}
+          <button aria-pressed={reports} onClick={() => showReports(true)}>
+            <ChartColumn size={17} />
+            Reports
+          </button>
         </nav>
-        {!history && (
+        {!reports && !history && (
           <div className="nav">
             <button
               aria-label="Previous day"
@@ -260,7 +273,7 @@ export default function Today({
       {!data && !error && <p>Loading activities…</p>}
       {data && (
         <>
-          {(!history || timer) && (
+          {((!reports && !history) || timer) && (
             <section className="tracker card" aria-label="Activity timer">
               <div className="line">
                 <div className="timer-label">
@@ -398,121 +411,6 @@ export default function Today({
               <option key={c}>{c}</option>
             ))}
           </datalist>
-          {history && (
-            <section className="card filters">
-              <input
-                type="search"
-                placeholder="Search titles and notes"
-                aria-label="Search history"
-                value={search}
-                onChange={(e) => find(e.target.value)}
-              />
-              <div className="line">
-                {[
-                  {
-                    name: "Project",
-                    value: project,
-                    options: projects,
-                    set: choose,
-                  },
-                  {
-                    name: "Category",
-                    value: category,
-                    options: categories,
-                    set: categorize,
-                  },
-                  { name: "Tag", value: tag, options: tags, set: tagged },
-                ].map((f) => (
-                  <select
-                    key={f.name}
-                    aria-label={f.name}
-                    value={f.value}
-                    onChange={(e) => f.set(e.target.value)}
-                  >
-                    <option value="">{f.name}</option>
-                    {f.options.map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                        {f.name === "Project" && archived.includes(o)
-                          ? " (archived)"
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-                ))}
-                <button
-                  onClick={() => {
-                    choose("");
-                    find("");
-                    categorize("");
-                    tagged("");
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-              {project && (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    mutate(
-                      "projects/archive",
-                      { project, archive: !archived.includes(project) },
-                      () => {},
-                    )
-                  }
-                >
-                  {archived.includes(project) ? (
-                    <>
-                      <ArchiveRestore size={16} />
-                      Restore project
-                    </>
-                  ) : (
-                    <>
-                      <Archive size={16} />
-                      Archive project
-                    </>
-                  )}
-                </button>
-              )}
-            </section>
-          )}
-          <section className="stats">
-            <div>
-              <Clock3 />
-              Time tracked
-              <strong>
-                {duration(matches.reduce((s, e) => s + active(e), 0))}
-              </strong>
-            </div>
-            <div>
-              <Target />
-              Results
-              <strong>
-                {Array.from(
-                  totals,
-                  ([k, v]) => v.toLocaleString() + " " + k,
-                ).join(" · ") || "Unrecorded"}
-              </strong>
-            </div>
-          </section>
-          <div className="toolbar">
-            <h2>
-              {history
-                ? "History"
-                : day === today
-                  ? "Today"
-                  : start.toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    })}{" "}
-              <small>· {matches.length}</small>
-            </h2>
-            <button className="primary" onClick={() => edit({ day })}>
-              <Plus size={18} />
-              Log activity
-            </button>
-          </div>
           {draft && (
             <Editor
               draft={draft}
@@ -533,84 +431,218 @@ export default function Today({
               }}
             />
           )}
-          {!matches.length && (
-            <div className="card empty">
-              {history
-                ? "No matching activities."
-                : "No activities logged for this day."}
-            </div>
-          )}
-          {matches.map((e) => (
-            <article key={e.id} className="card activity">
-              <div className="line">
-                <small>
-                  {history || dateKey(new Date(e.start_at)) !== day
-                    ? stamp(e.start_at)
-                    : clock(e.start_at)}{" "}
-                  –{" "}
-                  {e.end_at
-                    ? dateKey(new Date(e.end_at)) ===
-                      dateKey(new Date(e.start_at))
-                      ? clock(e.end_at)
-                      : stamp(e.end_at)
-                    : "Now"}
-                </small>
-                <time>{duration(active(e))}</time>
-              </div>
-              <div className="line">
-                <h3>{e.title}</h3>
-                {e.state === "finished" ? (
-                  <div className="actions">
+          {reports ? (
+            <Reports
+              entries={entries}
+              now={
+                timer?.state === "running"
+                  ? now
+                  : Math.max(
+                      Date.parse(data.now),
+                      Math.floor(now / 60000) * 60000,
+                    )
+              }
+              edit={open}
+            />
+          ) : (
+            <>
+              {history && (
+                <section className="card filters">
+                  <input
+                    type="search"
+                    placeholder="Search titles and notes"
+                    aria-label="Search history"
+                    value={search}
+                    onChange={(e) => find(e.target.value)}
+                  />
+                  <div className="line">
+                    {[
+                      {
+                        name: "Project",
+                        value: project,
+                        options: projects,
+                        set: choose,
+                      },
+                      {
+                        name: "Category",
+                        value: category,
+                        options: categories,
+                        set: categorize,
+                      },
+                      { name: "Tag", value: tag, options: tags, set: tagged },
+                    ].map((f) => (
+                      <select
+                        key={f.name}
+                        aria-label={f.name}
+                        value={f.value}
+                        onChange={(e) => f.set(e.target.value)}
+                      >
+                        <option value="">{f.name}</option>
+                        {f.options.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                            {f.name === "Project" && archived.includes(o)
+                              ? " (archived)"
+                              : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ))}
                     <button
-                      aria-label={"Edit " + e.title}
-                      title="Edit"
-                      onClick={() => open(e)}
+                      onClick={() => {
+                        choose("");
+                        find("");
+                        categorize("");
+                        tagged("");
+                      }}
                     >
-                      <Pencil size={17} />
-                    </button>
-                    <button
-                      aria-label={"Duplicate " + e.title}
-                      title="Duplicate"
-                      onClick={() => open(e, true)}
-                    >
-                      <Copy size={17} />
-                    </button>
-                    <button
-                      aria-label={"Delete " + e.title}
-                      title="Delete"
-                      disabled={busy}
-                      onClick={() => visibility(e)}
-                    >
-                      <Trash2 size={17} />
+                      Clear
                     </button>
                   </div>
-                ) : (
-                  <small>{e.state}</small>
-                )}
+                  {project && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        mutate(
+                          "projects/archive",
+                          { project, archive: !archived.includes(project) },
+                          () => {},
+                        )
+                      }
+                    >
+                      {archived.includes(project) ? (
+                        <>
+                          <ArchiveRestore size={16} />
+                          Restore project
+                        </>
+                      ) : (
+                        <>
+                          <Archive size={16} />
+                          Archive project
+                        </>
+                      )}
+                    </button>
+                  )}
+                </section>
+              )}
+              <section className="stats">
+                <div>
+                  <Clock3 />
+                  Time tracked
+                  <strong>
+                    {duration(matches.reduce((s, e) => s + active(e), 0))}
+                  </strong>
+                </div>
+                <div>
+                  <Target />
+                  Results
+                  <strong>
+                    {Array.from(
+                      totals,
+                      ([k, v]) => v.toLocaleString() + " " + k,
+                    ).join(" · ") || "Unrecorded"}
+                  </strong>
+                </div>
+              </section>
+              <div className="toolbar">
+                <h2>
+                  {history
+                    ? "History"
+                    : day === today
+                      ? "Today"
+                      : start.toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}{" "}
+                  <small>· {matches.length}</small>
+                </h2>
+                <button className="primary" onClick={() => edit({ day })}>
+                  <Plus size={18} />
+                  Log activity
+                </button>
               </div>
-              {[e.project, e.category, ...e.tags.map((t) => "#" + t)]
-                .filter(Boolean)
-                .join(" · ")}
-              {e.notes && <p>{e.notes}</p>}
-              {e.intervals.length > 1 && (
-                <details>
-                  <summary>{e.intervals.length} active intervals</summary>
-                  {e.intervals.map((r) => (
-                    <small key={r.start_at}>
-                      {stamp(r.start_at)} – {r.end_at ? stamp(r.end_at) : "Now"}
+              {!matches.length && (
+                <div className="card empty">
+                  {history
+                    ? "No matching activities."
+                    : "No activities logged for this day."}
+                </div>
+              )}
+              {matches.map((e) => (
+                <article key={e.id} className="card activity">
+                  <div className="line">
+                    <small>
+                      {history || dateKey(new Date(e.start_at)) !== day
+                        ? stamp(e.start_at)
+                        : clock(e.start_at)}{" "}
+                      –{" "}
+                      {e.end_at
+                        ? dateKey(new Date(e.end_at)) ===
+                          dateKey(new Date(e.start_at))
+                          ? clock(e.end_at)
+                          : stamp(e.end_at)
+                        : "Now"}
                     </small>
-                  ))}
-                </details>
-              )}
-              {elapsed(e, now) >= 28800000 && (
-                <small>Long session · Check times</small>
-              )}
-              <div className="results">
-                {e.outcomes.map((o) => o.value + " " + o.unit).join(" · ") ||
-                  "Results unrecorded"}
-              </div>
-            </article>
-          ))}
+                    <time>{duration(active(e))}</time>
+                  </div>
+                  <div className="line">
+                    <h3>{e.title}</h3>
+                    {e.state === "finished" ? (
+                      <div className="actions">
+                        <button
+                          aria-label={"Edit " + e.title}
+                          title="Edit"
+                          onClick={() => open(e)}
+                        >
+                          <Pencil size={17} />
+                        </button>
+                        <button
+                          aria-label={"Duplicate " + e.title}
+                          title="Duplicate"
+                          onClick={() => open(e, true)}
+                        >
+                          <Copy size={17} />
+                        </button>
+                        <button
+                          aria-label={"Delete " + e.title}
+                          title="Delete"
+                          disabled={busy}
+                          onClick={() => visibility(e)}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    ) : (
+                      <small>{e.state}</small>
+                    )}
+                  </div>
+                  {[e.project, e.category, ...e.tags.map((t) => "#" + t)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  {e.notes && <p>{e.notes}</p>}
+                  {e.intervals.length > 1 && (
+                    <details>
+                      <summary>{e.intervals.length} active intervals</summary>
+                      {e.intervals.map((r) => (
+                        <small key={r.start_at}>
+                          {stamp(r.start_at)} –{" "}
+                          {r.end_at ? stamp(r.end_at) : "Now"}
+                        </small>
+                      ))}
+                    </details>
+                  )}
+                  {elapsed(e, now) >= 28800000 && (
+                    <small>Long session · Check times</small>
+                  )}
+                  <div className="results">
+                    {e.outcomes
+                      .map((o) => o.value + " " + o.unit)
+                      .join(" · ") || "Results unrecorded"}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
         </>
       )}
     </main>
