@@ -196,24 +196,86 @@ header {
   border-bottom: 1px solid #d6ded9;
   padding-bottom: 22px;
 }
-details {
+.account {
   position: relative;
-  max-width: 55%;
 }
-summary {
-  cursor: pointer;
-}
-details section {
-  position: absolute;
-  z-index: 3;
-  right: 0;
+.account-trigger {
+  padding: 4px 10px 4px 4px;
+  border: 1px solid #d0dfd6;
   background: white;
-  padding: 16px;
+  border-radius: 99px;
+  min-height: 44px;
+}
+.account-trigger:is(:hover, [aria-expanded="true"]) {
+  background: #e5efe7;
+  border-color: #9dbdac;
+  text-decoration: none;
+}
+.account-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.avatar {
   display: grid;
-  gap: 14px;
-  width: 220px;
-  box-shadow: 0 8px 28px #0001;
+  place-items: center;
+  background: #185342;
+  color: #fff;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.account-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 4;
+  width: min(284px, calc(100vw - 32px));
+  background: white;
+  padding: 7px;
+  border-radius: 18px;
+  border: 1px solid #dae4dc;
+  box-shadow:
+    0 12px 36px #1535281c,
+    0 2px 6px #15352808;
+}
+.identity {
+  padding: 12px 13px;
+  margin-bottom: 5px;
+  background: #edf5ee;
   border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.identity small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  margin-bottom: 2px;
+}
+.account-panel button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 13px;
+  border-radius: 10px;
+  color: #21483d;
+  font-size: 14px;
+  font-weight: 500;
+}
+.account-panel button:hover,
+.account-panel button:focus-visible {
+  background: #f1f5f1;
+  text-decoration: none;
+}
+.account-panel button:last-of-type {
+  color: #994837;
+}
+.account-panel button:last-of-type:hover {
+  background: #fff3ed;
+}
+.account button:focus-visible {
+  outline: 2px solid #46826c;
+  outline-offset: 2px;
 }
 .toolbar {
   margin: 32px 0 20px;

@@ -2,7 +2,7 @@ import { sendCode, verifySMTP, mailReady } from "./mail.ts";
 import express from "express";
 
 import { createApp } from "./app.ts";
-import { migrate } from "./db.ts";
+import { verifyDatabase } from "./db.ts";
 const prod = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 5173);
 const origin = process.env.APP_ORIGIN || "http://localhost:" + port;
@@ -12,7 +12,7 @@ if (prod || process.env.GMAIL_APP_PASSWORD) await verifySMTP();
 else
   console.warn("Gmail SMTP credentials missing. Email delivery is disabled.");
 const app = createApp(origin, sendCode, mailReady);
-await migrate();
+await verifyDatabase();
 if (prod) app.use(express.static("dist"));
 else
   app.use(

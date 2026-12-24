@@ -7,9 +7,10 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "start": "NODE_ENV=production tsx --env-file-if-exists=.env.database --env-file-if-exists=.env server/index.ts",
-    "test": "tsx --test server/*.test.ts",
-    "test:browser": "npm run build && tsx server/browser.ts",
-    "smtp:verify": "tsx --env-file=.env server/check-mail.ts"
+    "test": "npm run test:db -- tsx --test server/*.test.ts",
+    "test:browser": "npm run build && npm run test:db -- tsx server/browser.ts",
+    "smtp:verify": "tsx --env-file=.env server/check-mail.ts",
+    "test:db": "pg_virtualenv -t sh -ec 'psql -X -q -v ON_ERROR_STOP=1 -c \"CREATE ROLE anon; CREATE ROLE authenticated\"; for file in supabase/migrations/*.sql; do psql -X -q -1 -v ON_ERROR_STOP=1 -f \"$file\"; done; NODE_ENV=test exec \"$@\"' --"
   },
   "dependencies": {
     "argon2": "^0.45.3",

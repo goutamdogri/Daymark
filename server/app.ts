@@ -103,15 +103,40 @@ export function createApp(
           WHERE email_codes.sent_at <= now()-interval '60 seconds'`,
           [fingerprint, address, purpose, purpose === "reset"],
         );
-        if (issued.rowCount) {
-          try {
-            await send(address, code, purpose);
-          } catch (err) {
-            await db.query("DELETE FROM email_codes WHERE digest=$1", [
-              fingerprint,
-            ]);
-            throw err;
-          }
+        if (!issued.rowCount) {
+          // A skipped insert means either an ineligible address or a recent code.
+          const account = await db.query(
+            "SELECT 1 FROM accounts WHERE email=$1 AND verified",
+            [address],
+          );
+          if (purpose === "verify" && account.rowCount)
+            return res
+              .status(409)
+              .json({
+                error: "This email is already registered. Sign in to continue.",
+              });
+          if (purpose === "reset" && !account.rowCount)
+            return res
+              .status(404)
+              .json({
+                error:
+                  "No account found with this email. Create an account first.",
+              });
+          return res
+            .status(429)
+            .json({
+              error:
+                "A code was requested recently. Wait one minute before requesting another.",
+            });
+        }
+
+        try {
+          await send(address, code, purpose);
+        } catch (err) {
+          await db.query("DELETE FROM email_codes WHERE digest=$1", [
+            fingerprint,
+          ]);
+          throw err;
         }
         res.json({ challenge });
       },

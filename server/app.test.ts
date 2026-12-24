@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createApp } from "./app.ts";
-import { db, migrate } from "./db.ts";
+import { db, verifyDatabase } from "./db.ts";
 import { once } from "node:events";
 
 test("private log, rotation, revocation and recovery", async (t) => {
@@ -17,7 +17,7 @@ test("private log, rotation, revocation and recovery", async (t) => {
   assert(addr && typeof addr !== "string");
   const a = randomUUID() + "@example.org",
     b = randomUUID() + "@example.org";
-  await migrate();
+  await verifyDatabase();
   t.after(async () => {
     server.close();
     await db.query("DELETE FROM email_codes WHERE email IN ($1,$2)", [a, b]);

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createApp } from "./app.ts";
-import { db, migrate } from "./db.ts";
+import { db, verifyDatabase } from "./db.ts";
 import express from "express";
 import { randomUUID } from "node:crypto";
-await migrate();
+await verifyDatabase();
 let code = "";
+let deliveries = 0;
 const base = "http://127.0.0.1:54321";
 const server = createApp(base, async (_, value) => {
+  deliveries++;
   code = value;
 })
   .use(express.static("dist"))
@@ -36,7 +38,20 @@ try {
         await page.evaluate(() => document.body.scrollWidth <= innerWidth),
       );
     };
-    await start("Create account");
+    await click("Forgot password?");
+    await page.fill("[name=email]", email);
+    await click("Send code");
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "No account found" })
+      .waitFor();
+    assert.equal(deliveries, 0);
+    assert.equal(await page.locator(".otp").count(), 0);
+    await click("Create account");
+    assert.equal(await page.inputValue("[name=email]"), email);
+    await click("Send code");
+    await page.waitForSelector(".otp");
+    assert.equal(deliveries, 1);
     await page.keyboard.type(code.slice(0, 3));
     await page.keyboard.press("Backspace");
     await page.keyboard.type(code.slice(2));
@@ -54,9 +69,31 @@ try {
     await page.waitForSelector("article");
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByText("8 problems").first().waitFor();
-    await page.click("summary");
+    await click("Account");
+    await page.getByText(email, { exact: false }).waitFor();
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".account-panel").count(), 0);
+    await click("Account");
+    await page.locator("h2").click();
+    assert.equal(await page.locator(".account-panel").count(), 0);
+    await click("Account");
     await click("Sign out");
     await page.waitForSelector("[name=email]");
+    await click("Create account");
+    await page.fill("[name=email]", email.toUpperCase());
+    await click("Send code");
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "already registered" })
+      .waitFor();
+    assert.equal(await page.locator(".otp").count(), 0);
+    assert.equal(deliveries, 1);
+    await click("Sign in");
+    await page.waitForSelector("[name=password]");
+    assert.equal(await page.inputValue("[name=email]"), email.toUpperCase());
     await start("Forgot password?");
     await page
       .context()
@@ -71,6 +108,9 @@ try {
     await page.fill("[name=password]", "a-different-test-password");
     await click("Sign in");
     await page.waitForSelector("article");
+    await click("Account");
+    await click("Sign out everywhere");
+    await page.waitForSelector("[name=password]");
   } finally {
     await browser.close();
   }

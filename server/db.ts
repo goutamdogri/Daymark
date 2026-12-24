@@ -1,11 +1,8 @@
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-const url = process.env.DATABASE_URL;
-const supabase = url && new URL(url).hostname.endsWith(".pooler.supabase.com");
 function remoteConfig(connectionString: string) {
-  if (!supabase) return { connectionString };
+  if (!new URL(connectionString).hostname.endsWith(".pooler.supabase.com"))
+    return { connectionString };
   const address = new URL(connectionString);
   address.search = "";
   return {
@@ -18,21 +15,31 @@ function remoteConfig(connectionString: string) {
     },
   };
 }
-export const db = new pg.Pool(
-  url ? remoteConfig(url) : { host: resolve(".pgdata"), database: "postgres" },
-);
-export async function migrate() {
-  if (supabase) {
-    const {
-      rows: [row],
-    } = await db.query(
-      "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='email_codes' AND column_name='confirmed') AS codes",
-    );
-    if (row.schema !== "daymark" || row.role !== "daymark_api" || !row.codes)
-      throw Error("Supabase schema or role mismatch");
-    return;
+function databaseConfig() {
+  if (process.env.NODE_ENV === "test") {
+    if (
+      !process.env.PG_CLUSTER_CONF_ROOT ||
+      process.env.PGHOST !== "localhost" ||
+      !process.env.PGPORT
+    )
+      throw Error(
+        "Run tests through pg_virtualenv with npm test or npm run test:browser",
+      );
+    return { options: "-c role=daymark_api -c search_path=daymark,pg_catalog" };
   }
-  await db.query(await readFile(new URL("./001.sql", import.meta.url), "utf8"));
+  if (!process.env.DATABASE_URL)
+    throw Error("Configure DATABASE_URL in .env.database");
+  return remoteConfig(process.env.DATABASE_URL);
+}
+export const db = new pg.Pool(databaseConfig());
+export async function verifyDatabase() {
+  const {
+    rows: [row],
+  } = await db.query(
+    "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='email_codes' AND column_name='confirmed') AS codes",
+  );
+  if (row.schema !== "daymark" || row.role !== "daymark_api" || !row.codes)
+    throw Error("Supabase schema or role mismatch");
 }
 export async function transaction<T>(run: (c: pg.PoolClient) => Promise<T>) {
   const c = await db.connect();

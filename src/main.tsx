@@ -1,3 +1,4 @@
+import AccountMenu from "./AccountMenu";
 import CodeInput from "./CodeInput";
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +11,6 @@ import {
   LockKeyhole,
   ChevronLeft,
   ChevronRight,
-  LogOut,
   Plus,
   Trash2,
   Clock3,
@@ -23,7 +23,6 @@ import {
   publish,
   authenticate,
   subscribe,
-  logout,
   type Session,
 } from "./api";
 import "./style.css";
@@ -47,6 +46,7 @@ const titles = {
 };
 function Auth() {
   const [mode, setMode] = useState<keyof typeof titles>("login");
+  const [suggestion, suggest] = useState<"login" | "register" | null>(null);
   const [address, setAddress] = useState("");
   const [challenge, setChallenge] = useState("");
   const [proof, setProof] = useState("");
@@ -68,6 +68,7 @@ function Auth() {
     return () => clearTimeout(timer);
   }, [seconds]);
   function go(m: typeof mode) {
+    suggest(null);
     setMode(m);
     fail("");
     say("");
@@ -78,8 +79,17 @@ function Auth() {
     }
   }
   async function send(email: string) {
-    const result = await request("auth/" + first, { email });
     setAddress(email);
+    let result;
+    try {
+      result = await request("auth/" + first, { email });
+    } catch (e: any) {
+      if (e.status === 409 || e.status === 404) {
+        go(first);
+        suggest(e.status === 409 ? "login" : "register");
+      }
+      throw e;
+    }
     setChallenge(result.challenge);
     count(60);
     go(recovery ? "verify-reset" : "verify");
@@ -99,6 +109,7 @@ function Auth() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    if (suggestion) return go(suggestion);
     setBusy(true);
     fail("");
     say("");
@@ -186,6 +197,13 @@ function Auth() {
                 <input
                   name="email"
                   defaultValue={address}
+                  readOnly={busy}
+                  onChange={() => {
+                    if (emailStep) {
+                      suggest(null);
+                      fail("");
+                    }
+                  }}
                   autoFocus={emailStep}
                   type="email"
                   placeholder="you@example.com"
@@ -238,20 +256,31 @@ function Auth() {
             </button>
           )}
           {error && <div role="alert">{error}</div>}
-          <button className="primary" disabled={busy}>
-            {busy
-              ? "Please wait…"
-              : login
-                ? "Sign in"
-                : emailStep
-                  ? "Send code"
-                  : codeStep
-                    ? "Verify code"
-                    : recovery
-                      ? "Save password"
-                      : "Create account"}{" "}
-            <ArrowRight size={18} />
-          </button>
+          {suggestion ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => go(suggestion)}
+            >
+              {suggestion === "login" ? "Sign in" : "Create account"}{" "}
+              <ArrowRight size={18} />
+            </button>
+          ) : (
+            <button className="primary" disabled={busy}>
+              {busy
+                ? "Please wait…"
+                : login
+                  ? "Sign in"
+                  : emailStep
+                    ? "Send code"
+                    : codeStep
+                      ? "Verify code"
+                      : recovery
+                        ? "Save password"
+                        : "Create account"}{" "}
+              <ArrowRight size={18} />
+            </button>
+          )}
           {codeStep && (
             <div className="code-actions">
               <button type="button" disabled={busy} onClick={() => go(first)}>
@@ -271,16 +300,18 @@ function Auth() {
               Start again
             </button>
           )}
-          <footer>
-            {mode === "login" ? "Don’t have an account? " : ""}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => go(mode === "login" ? "register" : "login")}
-            >
-              {mode === "login" ? "Create account" : "Back to sign in"}
-            </button>
-          </footer>
+          {suggestion !== "login" && (
+            <footer>
+              {mode === "login" ? "Don’t have an account? " : ""}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => go(mode === "login" ? "register" : "login")}
+              >
+                {mode === "login" ? "Create account" : "Back to sign in"}
+              </button>
+            </footer>
+          )}
         </form>
       </section>
     </main>
@@ -496,20 +527,7 @@ function Today({ user }: { user: Session }) {
     <main className="home">
       <header>
         <Brand />
-        <details>
-          <summary>{user.email}</summary>
-          <section>
-            {[false, true].map((all) => (
-              <button
-                key={String(all)}
-                onClick={() => logout(all).catch((e) => fail(e.message))}
-              >
-                <LogOut size={16} />
-                {all ? "Sign out everywhere" : "Sign out"}
-              </button>
-            ))}
-          </section>
-        </details>
+        <AccountMenu email={user.email} />
       </header>
       <div className="toolbar">
         <h2>

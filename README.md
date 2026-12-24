@@ -18,15 +18,15 @@ The code expires in ten minutes, allows five attempts and works once. Wait at le
 
 ### Database
 
-The [Daymark project](https://supabase.com/dashboard/project/zxeolsedqcgxxogmpdod) uses a private daymark schema. The initial migration is in supabase/migrations. The server uses the restricted daymark_api role through the Mumbai session pooler on port 5432, with certificate verification using the bundled Supabase CA. The password is provisioned separately from the migration. The API enforces account ownership. No client Data API grants are required.
+The [Daymark project](https://supabase.com/dashboard/project/zxeolsedqcgxxogmpdod) uses a private daymark schema. The schema is defined by the migrations in supabase/migrations. The server uses the restricted daymark_api role through the Mumbai session pooler on port 5432, with certificate verification using the bundled Supabase CA. The password is provisioned separately from the migration. The API enforces account ownership. No client Data API grants are required.
 
 On another machine, securely provision DATABASE_URL for that role in .env.database. The example file shows the format. Use a connection limit appropriate to the number of server instances. The app uses up to four connections per instance.
 
 ### Checks
 
 - `npm run build` type-checks and builds the frontend.
-- `bash db.sh` starts an isolated local PostgreSQL cluster for tests using the PostgreSQL server tools. Run `npm test` for API checks and `npm run test:browser` for the built app. Install Chromium with `npx playwright install chromium` or set CHROME to an existing browser executable.
-- Tests use a captured mail handler, temporary accounts and the local database unless DATABASE_URL is explicitly exported. Never point automated tests at production.
+- Run `npm test` for API checks and `npm run test:browser` for the built app. Install Chromium with `npx playwright install chromium` or set CHROME to an existing browser executable.
+- Both commands require PostgreSQL server tools and `pg_virtualenv` (available in Debian/Ubuntu’s postgresql-common package). Each run creates a temporary cluster, applies the Supabase migrations, captures mail locally and removes the cluster on exit. Tests ignore DATABASE_URL.
 
 ## Hosting
 
