@@ -60,7 +60,7 @@ Use React with TypeScript and Vite for the responsive interface, a Node.js TypeS
 
 ## Email and password sign-in
 
-1. Register with email and password, verify email and support one-time expiring reset links. Hash passwords with Argon2id, rate-limit attempts and use generic recovery responses. Follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+1. Register with email and password, verify email and reset passwords with single-use six-digit codes that expire after ten minutes. Hash passwords with Argon2id, rate-limit attempts and use generic recovery responses. Follow the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
 2. On login, create a device session. Return a short-lived opaque access token held in React memory and a single-use refresh token in a Secure, HttpOnly, SameSite cookie. Store only token hashes server-side. Proposed defaults are 10 minutes for access, 7 days of inactivity and a 30-day absolute session limit.
 

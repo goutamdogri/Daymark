@@ -1,0 +1,35 @@
+# Daymark
+
+Daymark stores private accounts and daily logs in Supabase PostgreSQL. The Node API owns authentication and sends six-digit verification and recovery codes through Gmail SMTP. React never receives database or Gmail credentials.
+
+## Run locally
+
+Use Node.js 24 or 26. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:5173). Keep .env and .env.database private. The development and production commands load both files. Exported variables take precedence.
+
+### Connect Gmail
+
+1. Set MAIL_FROM in .env to the Google account sending mail. Enable [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for that account.
+2. Create a [Google app password](https://myaccount.google.com/apppasswords) for Daymark. Save it as GMAIL_APP_PASSWORD in .env. Never use your ordinary Google password.
+3. Run `npm run smtp:verify` to authenticate over TLS on smtp.gmail.com port 465 without sending mail. Restart the server after changing settings.
+
+For signup or recovery, enter your email, verify the six-digit code in the same tab, then set a password. Signup opens Today immediately. Recovery returns to sign-in with your email filled in.
+
+The code expires in ten minutes, allows five attempts and works once. Wait at least one minute before requesting another code. Password resets revoke every session. Development does not log codes.
+
+### Database
+
+The [Daymark project](https://supabase.com/dashboard/project/zxeolsedqcgxxogmpdod) uses a private daymark schema. The initial migration is in supabase/migrations. The server uses the restricted daymark_api role through the Mumbai session pooler on port 5432, with certificate verification using the bundled Supabase CA. The password is provisioned separately from the migration. The API enforces account ownership. No client Data API grants are required.
+
+On another machine, securely provision DATABASE_URL for that role in .env.database. The example file shows the format. Use a connection limit appropriate to the number of server instances. The app uses up to four connections per instance.
+
+### Checks
+
+- `npm run build` type-checks and builds the frontend.
+- `bash db.sh` starts an isolated local PostgreSQL cluster for tests using the PostgreSQL server tools. Run `npm test` for API checks and `npm run test:browser` for the built app. Install Chromium with `npx playwright install chromium` or set CHROME to an existing browser executable.
+- Tests use a captured mail handler, temporary accounts and the local database unless DATABASE_URL is explicitly exported. Never point automated tests at production.
+
+## Hosting
+
+Set APP_ORIGIN to the public HTTPS origin without a trailing slash, plus DATABASE_URL, MAIL_FROM and GMAIL_APP_PASSWORD. Run `npm run build` and `npm start` behind a TLS reverse proxy to loopback port 5173 or the configured PORT. Configure proxy rate limiting, backups and mail delivery before public deployment.
+
+Access tokens live in memory for 10 minutes. Refresh cookies rotate on use with a seven-day idle limit and a 30-day session limit. A replay revokes that session. Development HTTP cookies are for localhost only.
