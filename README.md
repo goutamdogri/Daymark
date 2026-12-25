@@ -1,6 +1,6 @@
 # Daymark
 
-Daymark stores private accounts and daily logs in Supabase PostgreSQL. The Node API owns authentication and sends six-digit verification and recovery codes through Gmail SMTP. React never receives database or Gmail credentials.
+Daymark stores private accounts and daily logs in Supabase PostgreSQL. The Node API owns authentication and sends six-digit verification and recovery codes through Resend over HTTPS. React never receives database or Resend credentials.
 
 ## Account security
 
@@ -45,11 +45,11 @@ In **Reports**, choose filters, comparison, visible metrics and chart settings, 
 
 Use Node.js 24 or 26. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:5173). Keep .env and .env.database private. The development and production commands load both files. Exported variables take precedence.
 
-### Connect Gmail
+### Connect Resend
 
-1. Set MAIL_FROM in .env to the Google account sending mail. Enable [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for that account.
-2. Create a [Google app password](https://myaccount.google.com/apppasswords) for Daymark. Save it as GMAIL_APP_PASSWORD in .env. Never use your ordinary Google password.
-3. Run `npm run smtp:verify` to authenticate over TLS on smtp.gmail.com port 465 without sending mail. Restart the server after changing settings.
+1. Verify sending for `daymark.thowgri.in` in [Resend Domains](https://resend.com/domains). Add the DNS records Resend displays for DKIM and SPF, including the return-path MX record. Receiving is unnecessary.
+2. Create a sending-only [API key](https://resend.com/api-keys) restricted to this domain. Set `RESEND_API_KEY` in the backend environment and restart. Use a separate key for local development if needed. Without a key, local email delivery is disabled and production refuses to start.
+3. The backend sends all codes and security notifications as `Daymark <noreply@daymark.thowgri.in>`. Tests mock delivery and need no key.
 
 For signup or recovery, enter your email, verify the six-digit code in the same tab, then set a password. Signup opens Today immediately. Recovery returns to sign-in with your email filled in.
 
@@ -77,12 +77,12 @@ Run `npm run test:release` for the complete local release check, including an en
 
 React calls same-origin `/api/...` URLs. Set `BACKEND_URL` in Vercel Production to the API origin (currently `https://api.daymark.thowgri.in`) and redeploy after changes. Vercel builds the proxy rule in `vercel.ts`. Previews without a backend URL omit the proxy.
 
-On Render, set `APP_ORIGIN` to the frontend origin (`https://daymark.thowgri.in`) for request validation and mail delivery. Set `DATABASE_URL` on Render. Use `/healthz` for liveness and `/readyz` for database readiness. Both return HTTP 204 on success.
+On Render, set `APP_ORIGIN` to the frontend origin (`https://daymark.thowgri.in`) for request validation. Set `DATABASE_URL` on Render. Use `/healthz` for liveness and `/readyz` for database readiness. Both return HTTP 204 on success.
 
-Render Free blocks outbound SMTP. The API generates codes and calls the Vercel function at `/api/mail` over HTTPS. Set `MAIL_RELAY_KEY` on both hosts and keep `MAIL_FROM` and `GMAIL_APP_PASSWORD` on Vercel. Never prefix secrets with `VITE_`.
+Set `RESEND_API_KEY` on Render only. Vercel only needs `BACKEND_URL`. Never prefix secrets with `VITE_`.
 
 ### Self-hosting
 
-Set APP_ORIGIN to the public HTTPS origin without a trailing slash, plus DATABASE_URL, MAIL_FROM and GMAIL_APP_PASSWORD. Run `npm run build` and `npm start` behind a TLS reverse proxy to loopback port 5173 or the configured PORT. Configure proxy rate limiting, backups and mail delivery before public deployment.
+Set APP_ORIGIN to the public HTTPS origin without a trailing slash, plus DATABASE_URL, RESEND_API_KEY. Run `npm run build` and `npm start` behind a TLS reverse proxy to loopback port 5173 or the configured PORT. Configure proxy rate limiting, backups and mail delivery before public deployment.
 
 Access tokens live in memory for 10 minutes. Refresh cookies rotate on use with a seven-day idle limit and a 30-day session limit. A replay revokes that session. Development HTTP cookies are for localhost only.

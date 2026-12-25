@@ -1,5 +1,4 @@
-import { mailRelay } from "./relay.ts";
-import { sendCode, verifySMTP, mailReady } from "./mail.ts";
+import { resendMail } from "./mail.ts";
 import express from "express";
 
 import { createApp } from "./app.ts";
@@ -15,14 +14,18 @@ if (
 )
   throw Error("Configure HTTPS APP_ORIGIN and DATABASE_URL");
 const render = prod && process.env.RENDER === "true";
-const relayKey = process.env.MAIL_RELAY_KEY;
-if (render && !relayKey) throw Error("Missing MAIL_RELAY_KEY");
-if (!relayKey && (prod || process.env.GMAIL_APP_PASSWORD)) await verifySMTP();
-else if (!relayKey)
-  console.warn("Gmail SMTP credentials missing. Email delivery is disabled.");
-const app = relayKey
-  ? createApp(origin, mailRelay(origin, relayKey))
-  : createApp(origin, sendCode, mailReady);
+const key = process.env.RESEND_API_KEY?.trim();
+if (!key && prod) throw Error("Missing RESEND_API_KEY");
+if (!key) console.warn("Email delivery disabled. Set RESEND_API_KEY in .env.");
+const app = createApp(
+  origin,
+  key
+    ? resendMail(key)
+    : async () => {
+        throw Error("Email delivery disabled");
+      },
+  () => !!key,
+);
 if (render) app.set("trust proxy", 1);
 await verifyDatabase();
 if (prod && !render) app.use(express.static("dist"));

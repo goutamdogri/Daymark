@@ -94,7 +94,7 @@ export function createApp(
         if (!mailReady())
           return res.status(503).json({
             error:
-              "Email delivery is unavailable. Configure Gmail SMTP to send codes.",
+              "Email delivery is temporarily unavailable. Please try again later.",
           });
         const address = email.parse(req.body.email);
         // The browser holds the other half of the challenge. A database dump alone

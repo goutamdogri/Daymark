@@ -19,8 +19,8 @@ export const config: VercelConfig = {
   rewrites: backend
     ? [
         {
-          source: "/api/:path((?!mail$).*)",
-          destination: `${backend}/api/:path`,
+          source: "/api/:path*",
+          destination: `${backend}/api/:path*`,
         },
       ]
     : [],

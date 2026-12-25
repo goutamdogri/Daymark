@@ -22,7 +22,7 @@ Daymark archives contain accounts, password hashes, preferences, goal versions, 
 The files here are templates. Nothing installs a service or schedules a backup during local development or testing.
 
 - Build with `npm ci && npm run build` in /opt/daymark. Keep the release read-only for the daymark and daymark-backup service users. Both need the runtime dependencies, including tsx, and Node at /usr/bin/node.
-- Provide root-only /etc/daymark/app.env with APP_ORIGIN (canonical HTTPS origin without trailing slash), DATABASE_URL, MAIL_FROM and GMAIL_APP_PASSWORD. Use /etc/daymark/backup.env for DATABASE_URL and DAYMARK_BACKUP_KEY. Keep these files out of source control.
+- Provide root-only /etc/daymark/app.env with APP_ORIGIN (canonical HTTPS origin without trailing slash), DATABASE_URL, RESEND_API_KEY. Use /etc/daymark/backup.env for DATABASE_URL and DAYMARK_BACKUP_KEY. Keep these files out of source control.
 - Replace the example hostname in Caddyfile. Use one local reverse proxy terminating TLS and replacing forwarded client headers. Keep Node bound to loopback. Set up DNS, proxy request limits, monitoring and certificate renewal before public access.
 - Install the service and timer files in /etc/systemd/system on the chosen host. Reload systemd, start daymark.service, and verify the HTTPS site and proxy. GET /healthz returns 204 while the process responds. GET /readyz returns 204 when the application schema is readable and 503 on a database error.
 - Test daymark-backup.service once and verify its archive in /var/lib/daymark-backup before enabling daymark-backup.timer. Monitor both units. Run a sign-in, log and report smoke test with a dedicated test account.
