@@ -6,9 +6,9 @@
   --line: #393f4e;
   --text: #f1f3fa;
   --secondary: #b6bece;
-  --accent: #a2baff;
-  --selection: #334267;
-  --progress: #89a9ff;
+  --accent: #94ddbf;
+  --selection: #2b403f;
+  --progress: var(--accent);
 }
 
 [data-theme="Dark"] body {
@@ -45,6 +45,7 @@
   & dialog::backdrop {
     background: #060811aa;
   }
+  & .brand svg,
   & :is(button, summary) {
     color: var(--accent);
   }
@@ -108,14 +109,14 @@
   & .avatar,
   & .account-trigger[aria-expanded="true"] {
     background: var(--selection);
-    color: #e5ebff;
+    color: #c6f4df;
   }
   & :is(.primary, .rp-periods button[aria-pressed="true"]) {
     background: var(--accent);
-    color: #121b34;
+    color: #102d26;
   }
   & .primary:hover {
-    background: #bed0ff;
+    background: #b2ebd3;
   }
   & .account-panel button:last-of-type {
     color: #ffa7a2;
@@ -127,7 +128,7 @@
   & [role="alert"] button {
     color: inherit;
   }
-  & .stat,
+  & .card.stat,
   & .rp-metrics .rp-metric:first-child {
     background: #283651;
     color: var(--text);
@@ -156,10 +157,10 @@
     --wash: var(--raised);
     --rule: var(--line);
     --muted: var(--secondary);
-    --heat: 67, 101, 181;
-    --series-0: #87aaff;
+    --heat: 72, 173, 138;
+    --series-0: var(--accent);
     --series-1: #f4bc78;
-    --series-2: #8cd5e4;
+    --series-2: #91b9ff;
     --series-3: #c4a2ff;
     --series-4: #a5b1c2;
     --series-5: #f29ca8;
