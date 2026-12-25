@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resendMail } from "./mail.ts";
+import { accountEmail } from "./mail-template.ts";
 
 test("Resend sends every account email from the verified Daymark address", async () => {
   for (const purpose of [
@@ -27,6 +28,20 @@ test("Resend sends every account email from the verified Daymark address", async
       assert.match(body.subject, /^Daymark · /);
       assert.ok(!body.subject.includes("001234"));
       assert.match(body.text, code ? /001234.*10 minutes/s : /signed out/);
+      const [header] = body.attachments;
+      assert.ok(body.html.includes('src="cid:' + header.content_id + '"'));
+      assert.ok(header.content.startsWith("iVBORw0KGgo"));
+      assert.ok(
+        body.html.includes("next@example.com") ===
+          (purpose === "change-current"),
+      );
+      if (code) {
+        assert.match(body.html, />001234<.*Expires in 10 minutes/s);
+        assert.equal(body.html.split(code).length, 2);
+      } else {
+        assert.match(body.html, /signed out/);
+        assert.doesNotMatch(body.html, /VERIFICATION CODE|10 minutes/);
+      }
       assert.equal(
         body.text.includes("next@example.com"),
         purpose === "change-current",
@@ -35,6 +50,16 @@ test("Resend sends every account email from the verified Daymark address", async
     });
     await send("person@example.com", code, purpose, "next@example.com");
   }
+});
+
+test("Account emails escape dynamic text and reject mismatched codes", () => {
+  const email = accountEmail("change-current", "000001", "a&b@example.org");
+  assert.match(email.html, /a&amp;b@example.org/);
+  assert.match(email.text, /a&b@example.org/);
+  assert.throws(() => accountEmail("verify", "12345"));
+  assert.throws(() => accountEmail("password-changed", "123456"));
+  assert.throws(() => accountEmail("change-current", "123456"));
+  assert.throws(() => accountEmail("unknown", "123456"));
 });
 
 test("Resend refuses missing credentials and fails closed on provider errors", async () => {
