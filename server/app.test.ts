@@ -1,29 +1,36 @@
 import { defaults } from "../src/personal.ts";
-import test from "node:test";
+import test, { after, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createApp } from "./app.ts";
 import { db, verifyDatabase } from "./db.ts";
 import { once } from "node:events";
 
-test("private log, rotation, revocation and recovery", async (t) => {
+after(() => db.end());
+async function fixture(t: TestContext) {
   const origin = "https://daymark.test";
+  const receipts: string[] = [];
   const messages = new Map<string, string>();
-  const app = createApp(origin, async (to, code) => {
+  const app = createApp(origin, async (to, code, purpose) => {
+    if (!code) receipts.push(purpose + " " + to);
     messages.set(to, code);
   });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const addr = server.address();
   assert(addr && typeof addr !== "string");
+  const replacement = randomUUID() + "@example.org";
   const a = randomUUID() + "@example.org",
     b = randomUUID() + "@example.org";
   await verifyDatabase();
   t.after(async () => {
     server.close();
     await db.query("DELETE FROM email_codes WHERE email IN ($1,$2)", [a, b]);
-    await db.query("DELETE FROM accounts WHERE email IN ($1,$2)", [a, b]);
-    await db.end();
+    await db.query("DELETE FROM accounts WHERE email IN ($1,$2,$3)", [
+      a,
+      b,
+      replacement,
+    ]);
   });
   const call = (
     path: string,
@@ -107,6 +114,10 @@ test("private log, rotation, revocation and recovery", async (t) => {
       assert.equal((await call("auth/verify", input)).status, 400);
     }
   }
+  return { call, login, messages, password, a, b, receipts, replacement };
+}
+test("private log, rotation, revocation and recovery", async (t) => {
+  const { call, login, messages, password, a, b } = await fixture(t);
   const first = await login(a),
     other = await login(b),
     second = await login(a);
@@ -348,4 +359,141 @@ test("private log, rotation, revocation and recovery", async (t) => {
       400,
     );
   assert.equal((await call("auth/verify-reset", valid)).status, 400);
+});
+test("password change requires current credentials and one-time verification, then revokes all sessions", async (t) => {
+  const { call, login, messages, password, a, b, receipts } = await fixture(t);
+  const signed = await login(b),
+    peer = await login(b);
+  const security = (body: object, access = signed.access) =>
+    call("account/security", body, access);
+  const start = { action: "start", currentPassword: password };
+  assert.equal((await security(start, "")).status, 401);
+  assert.equal(
+    (await security({ ...start, currentPassword: "an-incorrect-password" }))
+      .status,
+    403,
+  );
+  assert.equal((await security({ ...start, email: a })).status, 409);
+  assert.equal((await security({ ...start, email: b })).status, 400);
+  const requested = await (await security(start)).json();
+  const verify = { ...requested, action: "verify", code: messages.get(b) };
+  assert.equal((await security(verify, peer.access)).status, 400);
+  assert.equal((await security({ ...verify, action: "resend" })).status, 429);
+  for (let i = 0; i < 5; i++)
+    assert.equal(
+      (
+        await security({
+          ...verify,
+          code: verify.code === "000000" ? "111111" : "000000",
+        })
+      ).status,
+      400,
+    );
+  assert.equal((await security(verify)).status, 400);
+  await db.query(
+    "UPDATE email_codes SET sent_at=now()-interval '61 seconds' WHERE purpose='change-password' AND owner=(SELECT id FROM accounts WHERE email=$1)",
+    [b],
+  );
+  const resent = await (await security({ ...verify, action: "resend" })).json();
+  assert.equal((await security(verify)).status, 400);
+  const freshCode = { ...resent, action: "verify", code: messages.get(b) };
+  const saved = await (await security(freshCode)).json();
+  assert.equal((await security(freshCode)).status, 400);
+  const newPassword = "another-changed-password";
+  const save = { action: "save", proof: saved.proof, newPassword };
+  assert.equal(
+    (await security({ ...save, newPassword: password })).status,
+    400,
+  );
+  assert.equal((await security(save, peer.access)).status, 400);
+  assert.equal((await security(save)).status, 200);
+  assert.equal((await security(save)).status, 401);
+  assert.equal((await call("history", undefined, peer.access)).status, 401);
+  assert.equal((await call("auth/refresh", {}, "", peer.cookie)).status, 401);
+  assert.equal((await call("auth/login", { email: b, password })).status, 401);
+  assert.deepEqual(receipts, ["password-changed " + b]);
+  assert.equal(
+    (await call("auth/login", { email: b, password: newPassword })).status,
+    200,
+  );
+});
+test("email change requires both inboxes and binds the destination", async (t) => {
+  const {
+    call,
+    messages,
+    password: newPassword,
+    b,
+    receipts,
+    replacement,
+  } = await fixture(t);
+  const sign = async (email: string) =>
+    call("auth/login", { email, password: newPassword });
+  const active = (await (await sign(b)).json()).access;
+  const security = (body: object, access: string) =>
+    call("account/security", body, access);
+  const requestEmail = {
+    action: "start",
+    currentPassword: newPassword,
+    email: replacement,
+  };
+  const firstCode = await (await security(requestEmail, active)).json();
+  const current = {
+    action: "verify",
+    email: replacement,
+    ...firstCode,
+    code: messages.get(b),
+  };
+  assert.equal(
+    (await security({ ...current, email: "wrong@example.org" }, active)).status,
+    400,
+  );
+  const next = await (await security(current, active)).json();
+  assert.equal(next.step, "new");
+  assert.equal((await security(current, active)).status, 400);
+  assert.equal((await sign(replacement)).status, 401);
+  const complete = {
+    action: "verify",
+    email: replacement,
+    ...next,
+    code: messages.get(replacement),
+  };
+  assert.equal(
+    (await security({ ...complete, email: "wrong@example.org" }, active))
+      .status,
+    400,
+  );
+  assert.equal((await security(complete, active)).status, 200);
+  assert.equal((await call("history", undefined, active)).status, 401);
+  assert.equal((await sign(b)).status, 401);
+  assert.equal((await sign(replacement)).status, 200);
+  assert.deepEqual(receipts, [
+    "email-changed " + b,
+    "email-changed " + replacement,
+  ]);
+});
+
+test("an expired security code cannot authorize an account change", async (t) => {
+  const { call, login, messages, password, b } = await fixture(t);
+  const { access } = await login(b);
+  const start = await call(
+    "account/security",
+    { action: "start", currentPassword: password },
+    access,
+  );
+  const challenge = await start.json();
+  await db.query(
+    "UPDATE email_codes SET expires=now()-interval '1 minute' WHERE owner=(SELECT id FROM accounts WHERE email=$1)",
+    [b],
+  );
+  assert.equal(
+    (
+      await call(
+        "account/security",
+        { ...challenge, action: "verify", code: messages.get(b) },
+        access,
+      )
+    ).status,
+    400,
+  );
+  assert.equal((await call("history", undefined, access)).status, 200);
 });

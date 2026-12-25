@@ -1,8 +1,11 @@
+import SecurityDialog from "./SecurityDialog";
+import { KeyRound, Mail } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut, MonitorSmartphone } from "lucide-react";
 import { logout } from "./api";
 
 export default function AccountMenu({ email }: { email: string }) {
+  const [mode, select] = useState<"email" | "password">();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,6 +67,24 @@ export default function AccountMenu({ email }: { email: string }) {
             <small>Signed in as</small>
             {email}
           </div>
+          {(["password", "email"] as const).map((kind) => (
+            <button
+              key={kind}
+              disabled={busy}
+              onClick={() => {
+                trigger.current?.focus();
+                setOpen(false);
+                select(kind);
+              }}
+            >
+              {kind === "password" ? (
+                <KeyRound size={18} />
+              ) : (
+                <Mail size={18} />
+              )}
+              Change {kind}
+            </button>
+          ))}
           <button disabled={busy} onClick={() => signOut(false)}>
             <LogOut size={18} />
             Sign out
@@ -74,6 +95,13 @@ export default function AccountMenu({ email }: { email: string }) {
           </button>
           {error && <div role="alert">{error}</div>}
         </div>
+      )}
+      {mode && (
+        <SecurityDialog
+          mode={mode}
+          email={email}
+          close={() => select(undefined)}
+        />
       )}
     </div>
   );

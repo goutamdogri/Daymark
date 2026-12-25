@@ -1,13 +1,17 @@
 export type Session = { email: string; owner: string; access: string };
+export type SecurityNotice = { address: string; message: string };
 let session: Session | null = null;
 const channel = new BroadcastChannel("daymark");
-export let changed: (s: Session | null) => void = () => {};
+export let changed: (
+  s: Session | null,
+  notice?: SecurityNotice,
+) => void = () => {};
 export function subscribe(fn: typeof changed) {
   changed = fn;
 }
-function update(s: Session | null) {
+function update(s: Session | null, notice?: SecurityNotice) {
   session = s;
-  changed(s);
+  changed(s, notice);
 }
 channel.onmessage = (e) => {
   if (e.data?.owner === session?.owner || !e.data) update(e.data);
@@ -27,8 +31,8 @@ export async function request(path: string, data?: unknown, access?: string) {
   if (!res.ok) throw Object.assign(Error(json.error), { status: res.status });
   return json;
 }
-export function publish(s: Session | null) {
-  update(s);
+export function publish(s: Session | null, notice?: SecurityNotice) {
+  update(s, notice);
   channel.postMessage(s);
 }
 export function authenticate(input?: unknown, previous?: Session) {

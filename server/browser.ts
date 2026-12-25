@@ -51,6 +51,7 @@ const server = createServer(
     code = value;
   }).use(express.static("dist")),
 ).listen(54321, "127.0.0.1");
+const replacement = randomUUID() + "@example.org";
 const email = randomUUID() + "@example.org";
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -112,7 +113,10 @@ try {
     await page.waitForSelector("article");
     async function checkTimeCard() {
       const card = page.locator(".stat").filter({ hasText: "Time tracked" });
-      assert.match(await card.locator("strong").innerText(), /^\d+:\d{2}:\d{2}$/);
+      assert.match(
+        await card.locator("strong").innerText(),
+        /^\d+:\d{2}:\d{2}$/,
+      );
       const colors = await card.evaluate((el) => [
         getComputedStyle(el).backgroundColor,
         getComputedStyle(el).color,
@@ -486,6 +490,48 @@ try {
       "Verified mobile annual report, keyboard focus, connection retry and two-tab session expiry.",
     );
     await click("Account");
+    await click("Change password");
+    await page.getByLabel("Current password").fill("a-different-test-password");
+    await click("Send code");
+    await page.waitForSelector(".otp");
+    await page.keyboard.type(code);
+    await click("Verify code");
+    await page.fill("[name=newPassword]", "another-safe-password");
+    await page.fill("[name=confirm]", "different-safe-password");
+    await click("Save password");
+    await page.getByText("The passwords don’t match.").waitFor();
+    await page.fill("[name=confirm]", "another-safe-password");
+    await click("Save password");
+    await page.getByText(/Password changed/).waitFor();
+    await page.fill("[name=password]", "another-safe-password");
+    await click("Sign in");
+    await page.waitForSelector("article");
+    await click("Account");
+    await click("Change email");
+    await page.getByLabel("New email address").fill(replacement);
+    await page.getByLabel("Current password").fill("another-safe-password");
+    await click("Send code");
+    await page.waitForSelector(".otp");
+    await page.keyboard.type(code);
+    await click("Verify code");
+    await page.getByText(/your new address/).waitFor();
+    assert(
+      await page
+        .locator("dialog")
+        .evaluate((d) => d.scrollWidth <= d.clientWidth),
+    );
+    await page.keyboard.type(code);
+    await click("Save email");
+    await page.getByText(/Email changed/).waitFor();
+    assert.equal(await page.inputValue("[name=email]"), replacement);
+    await page.fill("[name=password]", "another-safe-password");
+    await click("Sign in");
+    await page.getByRole("heading", { name: "Practice arrays" }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log(
+      "Verified change password, dual-inbox email change and retained activity.",
+    );
+    await click("Account");
     await click("Sign out everywhere");
     await page.waitForSelector("[name=password]");
   } finally {
@@ -494,6 +540,9 @@ try {
 } finally {
   server.close();
   await db.query("DELETE FROM email_codes WHERE email=$1", [email]);
-  await db.query("DELETE FROM accounts WHERE email=$1", [email]);
+  await db.query("DELETE FROM accounts WHERE email IN ($1,$2)", [
+    email,
+    replacement,
+  ]);
   await db.end();
 }

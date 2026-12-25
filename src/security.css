@@ -1,0 +1,35 @@
+dialog.security {
+  width: min(460px, 94vw);
+  overflow-wrap: anywhere;
+}
+.security .card {
+  padding: clamp(18px, 4vw, 30px);
+}
+.security h2 {
+  margin-top: 14px;
+}
+.security p {
+  margin: 12px 0 20px;
+}
+.security small {
+  display: block;
+  margin: 22px 0 16px;
+}
+.security-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.security .otp input {
+  margin: 0;
+}
+.security .otp + .line {
+  margin-top: 12px;
+  font-size: 14px;
+}
+[data-theme="Dark"] .security .otp input:valid {
+  background: var(--selection);
+  border-color: var(--accent);
+}

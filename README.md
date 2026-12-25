@@ -2,6 +2,15 @@
 
 Daymark stores private accounts and daily logs in Supabase PostgreSQL. The Node API owns authentication and sends six-digit verification and recovery codes through Gmail SMTP. React never receives database or Gmail credentials.
 
+## Account security
+
+Open the account menu in the top right. Both actions require the current password and a six-digit code sent to the current inbox.
+
+- **Change password** verifies the code before asking for a different password of at least 12 characters and confirmation.
+- **Change email** also sends a second code to the proposed address. The current sign-in address stays active until both checks succeed. You need access to both inboxes.
+
+Stay in the same tab. Each code expires after ten minutes and allows five attempts. Resending after one minute replaces the previous code. Completing a change preserves your account and activities, invalidates pending recovery codes, and signs out all devices. Daymark sends a security notice to the affected address or addresses. If you forgot your password, use **Forgot password?** on the sign-in screen.
+
 ## Timer and history
 
 Start a timer from Today with a title or repeat a recent activity. Pause to exclude a break. Switch ends the current session and starts another at the same instant. Stop saves the session immediately. Choose **Add results or edit** to record outcomes, notes, project, category and tags. Daymark flags sessions with at least eight active hours for review.

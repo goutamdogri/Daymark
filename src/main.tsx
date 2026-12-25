@@ -1,3 +1,4 @@
+import type { SecurityNotice } from "./api";
 import Today from "./Today";
 import CodeInput from "./CodeInput";
 import { useEffect, useState, type FormEvent } from "react";
@@ -32,17 +33,17 @@ const titles = {
   complete: "Set your password",
   reset: "New password",
 };
-function Auth() {
+function Auth({ initial }: { initial?: SecurityNotice }) {
   const [mode, setMode] = useState<keyof typeof titles>("login");
   const [suggestion, suggest] = useState<"login" | "register" | null>(null);
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(initial?.address ?? "");
   const [challenge, setChallenge] = useState("");
   const [proof, setProof] = useState("");
   const [seconds, count] = useState(0);
   const [visible, show] = useState(false),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
-    [notice, say] = useState("");
+    [notice, say] = useState(initial?.message ?? "");
   const login = mode === "login",
     emailStep = mode === "register" || mode === "forgot",
     codeStep = mode === "verify" || mode === "verify-reset";
@@ -307,6 +308,7 @@ function Auth() {
 }
 
 function App() {
+  const [notice, notify] = useState<SecurityNotice>();
   const [user, set] = useState<Session | null | undefined>();
   const [unavailable, showRetry] = useState(false);
   function reconnect() {
@@ -314,7 +316,10 @@ function App() {
     authenticate().catch(() => showRetry(true));
   }
   useEffect(() => {
-    subscribe(set);
+    subscribe((user, notice) => {
+      notify(notice);
+      set(user);
+    });
     reconnect();
   }, []);
   if (user === undefined)
@@ -337,7 +342,7 @@ function App() {
   return user ? (
     <Today key={user.owner} user={user} brand={<Brand />} />
   ) : (
-    <Auth />
+    <Auth initial={notice} />
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

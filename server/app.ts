@@ -1,3 +1,4 @@
+import { accountSecurity, email, password, type Mail } from "./security.ts";
 import { activities } from "./activities.ts";
 import express, { type Response } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -14,18 +15,13 @@ import { db, transaction } from "./db.ts";
 
 const token = () => randomBytes(32).toString("hex");
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-const email = z
-  .email()
-  .max(254)
-  .transform((s) => s.toLowerCase());
-const password = z.string().min(12).max(256);
 const credentials = z.object({ email, password });
 const challengeSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const invalid = (res: Response) =>
   res.status(401).json({ error: "Please sign in again." });
 export function createApp(
   origin: string,
-  send: (to: string, code: string, purpose: string) => Promise<void>,
+  send: Mail,
   mailReady: () => boolean = () => true,
 ) {
   const app = express();
@@ -213,6 +209,11 @@ export function createApp(
           } else {
             // Consume the purpose-bound proof in the same transaction as the password change.
             const proof = challengeSchema.parse(req.body.proof);
+            if (action === "reset")
+              await c.query(
+                "SELECT id FROM accounts WHERE email=$1 FOR UPDATE",
+                [input.email],
+              );
             const consumed = await c.query(
               `DELETE FROM email_codes WHERE email=$1 AND purpose=$2
               AND confirmed AND digest=$3 AND expires>now()`,
@@ -232,6 +233,9 @@ export function createApp(
                 [hash, input.email],
               );
               if (!result.rowCount) return;
+              await c.query("DELETE FROM email_codes WHERE owner=$1", [
+                result.rows[0].id,
+              ]);
               await c.query("DELETE FROM sessions WHERE owner=$1", [
                 result.rows[0].id,
               ]);
@@ -324,6 +328,7 @@ export function createApp(
     else await db.query("DELETE FROM sessions WHERE id=$1", [id]);
     res.clearCookie("refresh", cookie).sendStatus(204);
   });
+  accountSecurity(app, cookie, send, mailReady);
   activities(app);
   app.use("/api", (_req, res) => res.sendStatus(404));
   const errors: express.ErrorRequestHandler = (err, _req, res, _next) => {
