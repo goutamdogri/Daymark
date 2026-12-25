@@ -73,6 +73,16 @@ Run `npm run test:release` for the complete local release check, including an en
 
 ## Hosting
 
+### Vercel and Render
+
+React calls same-origin `/api/...` URLs. Set `BACKEND_URL` in Vercel Production to the API origin (currently `https://api.daymark.thowgri.in`) and redeploy after changes. Vercel builds the proxy rule in `vercel.ts`. Previews without a backend URL omit the proxy.
+
+On Render, set `APP_ORIGIN` to the frontend origin (`https://daymark.thowgri.in`) for request validation and mail delivery. Set `DATABASE_URL` on Render. Use `/healthz` for liveness and `/readyz` for database readiness. Both return HTTP 204 on success.
+
+Render Free blocks outbound SMTP. The API generates codes and calls the Vercel function at `/api/mail` over HTTPS. Set `MAIL_RELAY_KEY` on both hosts and keep `MAIL_FROM` and `GMAIL_APP_PASSWORD` on Vercel. Never prefix secrets with `VITE_`.
+
+### Self-hosting
+
 Set APP_ORIGIN to the public HTTPS origin without a trailing slash, plus DATABASE_URL, MAIL_FROM and GMAIL_APP_PASSWORD. Run `npm run build` and `npm start` behind a TLS reverse proxy to loopback port 5173 or the configured PORT. Configure proxy rate limiting, backups and mail delivery before public deployment.
 
 Access tokens live in memory for 10 minutes. Refresh cookies rotate on use with a seven-day idle limit and a 30-day session limit. A replay revokes that session. Development HTTP cookies are for localhost only.
