@@ -10,7 +10,7 @@ Timers use server time. Keep an internet connection for timer actions. Closing a
 
 History lists finished activities. Search titles and notes or combine project, category and tag filters. Choose a project to archive it or restore it. Archiving hides it from repeat suggestions and project autocomplete while keeping its history. Editing preserves breaks, and duplicating shifts a copy to a new time for review. Undo is available for the most recent deletion until another deletion or a page reload. Deleted entries remain soft-deleted in PostgreSQL.
 
-The database stores each activity’s active intervals in a PostgreSQL timestamp multirange. Each interval includes its start and excludes its end. Today counts only the portion inside the browser’s local calendar day. History totals include all matching sessions. Results count once on the last active day.
+The database stores each activity’s active intervals in a PostgreSQL timestamp multirange. Each interval includes its start and excludes its end. Today counts only the portion inside the selected calendar day. History totals include all matching sessions. Results count once on the last active day.
 
 ## Result templates
 
@@ -18,11 +18,19 @@ Choose **+ Add result** and type part of a result name to search your previously
 
 ## Reports
 
-Open **Reports** to review a day, Monday–Sunday week, month, year or inclusive custom date range. Use the arrows to browse calendar periods. Filter by project, category, tag, title or notes. Choose a chart metric to switch between active time and a recorded result. The monthly calendar includes weekly totals, and the yearly time chart breaks months down by project.
+Open **Reports** to review a day, week, month, year or inclusive custom date range. Use the arrows to browse calendar periods. Filter by project, category, tag, title or notes. Choose a chart metric to switch between active time and a recorded result. The monthly calendar includes weekly totals, and the yearly time chart breaks months down by project.
 
-Reports use the signed-in account’s activity snapshot and the browser’s local calendar. The daily average includes elapsed days with zero activity. Comparisons use the previous calendar period, matched to the current local time for ongoing periods. Custom dates default to the preceding equal number of days. Select **Custom dates** under **Compare with** to override the baseline.
+Reports use the signed-in account’s activity snapshot and the selected calendar (browser time and Monday week starts by default). The daily average includes elapsed days with zero activity. Comparisons use the previous calendar period, matched to the current local time for ongoing periods. Custom dates default to the preceding equal number of days. Select **Custom dates** under **Compare with** to override the baseline.
 
 Select a bar, calendar cell, timeline activity or category to narrow the activity table. Edit a finished activity directly there. **Export CSV** downloads those rows with clipped UTC intervals, exact active milliseconds and separate columns per result name. A blank result means unrecorded. **Clear selection** returns to all filtered rows.
+
+## Goals and customization
+
+Use **Goals → New goal** to set an hours target or select a result by name. For example, set weekly targets of 5 hours and 10 problems for the same study project. A 75-minute session with 3 problems leaves 3 hours 45 minutes and 7 problems. Pin goals to Today or use the review date to see earlier targets. Changes take effect when saved. Reports use the goal version at the end of the selected range and show the overlapping activity for its labeled goal window.
+
+Under **Customize**, choose a theme, time zone, week start and clock format. Add colors to project, category and tag names. Create fields, then select them in an activity template. Choose that template in **Log activity**. Counts sum, ratings average across recorded values, and text appears in history and CSV exports. Removing a field keeps its original unit and values on previous entries.
+
+In **Reports**, choose filters, comparison, visible metrics and chart settings, then select **Save report**. Current periods roll forward. Custom dates stay fixed. Open saved reports from Today or Reports. **Customize → Dashboard** lets you reorder, hide and reset cards without affecting your logs.
 
 ## Run locally
 

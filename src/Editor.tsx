@@ -1,3 +1,5 @@
+import { parseLocal } from "./calendar";
+import { fieldName, type Preferences } from "./personal";
 import ResultFields from "./ResultFields";
 import { useRef, useEffect, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
@@ -6,12 +8,14 @@ import { dateKey, local, stamp, type Entry } from "./activity";
 
 export type Draft = { entry?: Entry; duplicate?: boolean; day: string };
 export default function Editor({
+  prefs,
   draft,
   entries,
   templates,
   onTemplates,
   close,
 }: {
+  prefs: Preferences;
   draft: Draft;
   entries: Entry[];
   templates: string[];
@@ -19,6 +23,30 @@ export default function Editor({
   close: (saved?: boolean) => void;
 }) {
   const { entry: e, duplicate, day } = draft;
+  const previous = e?.measurements ?? [];
+  const fields = [
+    ...previous,
+    ...prefs.fields.filter((f) => !previous.some((v) => v.id === f.id)),
+  ];
+  const [active, activate] = useState<string[]>(
+    previous.length
+      ? previous.map((f) => f.id)
+      : (prefs.templates.find((t) => t.title === e?.title)?.fields ?? []),
+  );
+  const selected = fields.filter((f) => active.includes(f.id));
+  function input(name: string) {
+    return dialog.current!.querySelector<HTMLInputElement>(
+      "input[name=" + name + "]",
+    )!;
+  }
+  function applyTemplate(id: string) {
+    const t = prefs.templates.find((t) => t.id === id);
+    if (!t) return;
+    for (const key of ["title", "project", "category"] as const)
+      input(key).value = t[key];
+    input("tags").value = t.tags.join(", ");
+    activate(t.fields);
+  }
   const editing = e && !duplicate;
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -32,7 +60,7 @@ export default function Editor({
     const end =
       day === dateKey(new Date())
         ? Math.floor(Date.now() / 60000) * 60000
-        : +new Date(day + "T12:00");
+        : parseLocal(day + "T12:00");
     const shift = duplicate && e?.end_at ? end - Date.parse(e.end_at) : 0;
     return e
       ? e.intervals.map((r, i) => ({
@@ -49,11 +77,20 @@ export default function Editor({
         ];
   });
   const [minutes, setMinutes] = useState("30");
+  function instant(s: string, original?: string | null) {
+    if (
+      editing &&
+      original &&
+      parseLocal(local(new Date(original))) === parseLocal(s)
+    )
+      return Date.parse(original);
+    return parseLocal(s);
+  }
   const times = parts.map((p) => ({
-    start: +new Date(p.start),
+    start: instant(p.start, e?.intervals[p.id]?.start_at),
     end: byMinutes
-      ? +new Date(p.start) + Number(minutes) * 60000
-      : +new Date(p.end),
+      ? instant(p.start, e?.intervals[p.id]?.start_at) + Number(minutes) * 60000
+      : instant(p.end, e?.intervals[p.id]?.end_at),
   }));
   const conflict = entries
     .filter((other) => !editing || other.id !== e.id)
@@ -89,6 +126,12 @@ export default function Editor({
           start_at: new Date(t.start).toISOString(),
           end_at: new Date(t.end).toISOString(),
         })),
+        measurements: selected.flatMap((m) => {
+          const value = String(f.get("field-" + m.id) ?? "").trim();
+          return value
+            ? [{ ...m, value: m.kind === "Text" ? value : Number(value) }]
+            : [];
+        }),
         outcomes: f.getAll("resultId").map((id) => ({
           unit: f.get("unit" + id),
           value: Number(f.get("value" + id)),
@@ -127,6 +170,24 @@ export default function Editor({
             <X />
           </button>
         </div>
+        {!e && prefs.templates.length > 0 && (
+          <label>
+            Activity template
+            <select
+              defaultValue=""
+              onChange={(ev) => applyTemplate(ev.target.value)}
+            >
+              <option value="" disabled>
+                Choose a template
+              </option>
+              {prefs.templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Activity
           <input
@@ -254,6 +315,31 @@ export default function Editor({
             defaultValue={e?.tags.join(", ")}
           />
         </label>
+        <div className="recent">
+          {prefs.labels
+            .filter((l) => l.kind === "Tag")
+            .map((l) => (
+              <button
+                key={l.name}
+                type="button"
+                onClick={() => {
+                  const tags = input("tags");
+                  tags.value = [
+                    ...new Set([
+                      ...tags.value
+                        .split(",")
+                        .map((t) => t.trim())
+                        .filter(Boolean),
+                      l.name,
+                    ]),
+                  ].join(", ");
+                }}
+              >
+                <i className="swatch" style={{ background: l.color }} />
+                {l.name}
+              </button>
+            ))}
+        </div>
         <label>
           Notes
           <input
@@ -263,6 +349,50 @@ export default function Editor({
             placeholder="Optional reflection"
           />
         </label>
+        {fields.length > selected.length && (
+          <label>
+            Add custom field
+            <select
+              value=""
+              onChange={(ev) => activate([...active, ev.target.value])}
+            >
+              <option value="" disabled>
+                Choose a field
+              </option>
+              {fields
+                .filter((f) => !active.includes(f.id))
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {fieldName(f)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        {selected.map((m) => (
+          <div className="row" key={m.id}>
+            <label>
+              {fieldName(m)}
+              <input
+                name={"field-" + m.id}
+                defaultValue={previous.find((v) => v.id === m.id)?.value}
+                type={m.kind === "Text" ? "text" : "number"}
+                min={m.kind === "Rating" ? 1 : 0}
+                max={m.kind === "Rating" ? 5 : 1e12}
+                step="any"
+                maxLength={1000}
+                placeholder={m.kind === "Rating" ? "1–5" : "Optional"}
+              />
+            </label>
+            <button
+              type="button"
+              aria-label={"Remove field " + m.name}
+              onClick={() => activate(active.filter((id) => id !== m.id))}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        ))}
         <ResultFields
           entries={entries}
           initial={e?.outcomes ?? []}

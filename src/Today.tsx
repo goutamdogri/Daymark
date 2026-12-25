@@ -1,6 +1,14 @@
+import Goals, { GoalSummary } from "./Goals";
+import Customize from "./Customize";
+import { defaults, layout, fieldName, type Saved, type Save } from "./personal";
+import { PinnedReport } from "./SavedReports";
+import { custom, aggregate } from "./reportEngine";
+import { configureCalendar, dateOptions } from "./calendar";
+import { SlidersHorizontal } from "lucide-react";
 import Reports from "./Reports";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   useCallback,
@@ -40,6 +48,7 @@ import {
   type Snapshot,
 } from "./activity";
 import "./tracker.css";
+import "./personal.css";
 
 type RefEntry = Pick<Entry, "id" | "revision">;
 export default function Today({
@@ -49,6 +58,8 @@ export default function Today({
   user: Session;
   brand: ReactNode;
 }) {
+  const [panel, panelSet] = useState<"Goals" | "Customize" | null>(null);
+  const [saved, setSaved] = useState<Saved>();
   const [reports, showReports] = useState(false);
   const [data, set] = useState<Snapshot>();
   const [now, tick] = useState(Date.now);
@@ -79,6 +90,7 @@ export default function Today({
       known.current = snapshot.snapshot;
       offset.current = Date.parse(snapshot.now) - Date.now();
       tick(Date.now() + offset.current);
+      configureCalendar({ ...defaults, ...snapshot.preferences });
       set(snapshot);
     } catch (e: any) {
       if (n === sequence.current) fail(e.message);
@@ -102,6 +114,29 @@ export default function Today({
       sequence.current++;
     };
   }, [user.owner, load]);
+  const prefs = useMemo(
+    () => ({ ...defaults, ...data?.preferences }),
+    [data?.preferences],
+  );
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    function apply() {
+      document.documentElement.dataset.theme =
+        prefs.theme === "System"
+          ? query.matches
+            ? "Dark"
+            : "Light"
+          : prefs.theme;
+    }
+    apply();
+    query.addEventListener("change", apply);
+    return () => {
+      query.removeEventListener("change", apply);
+      delete document.documentElement.dataset.theme;
+    };
+  }, [prefs.theme]);
+  const labels = (kind: string) =>
+    prefs.labels.filter((l) => l.kind === kind).map((l) => l.name);
   const entries = data?.entries ?? [];
   const timer = entries.find((e) => e.state !== "finished");
   useEffect(() => {
@@ -110,9 +145,9 @@ export default function Today({
   }, [timer?.id]);
   const today = dateKey(new Date(now)),
     day = selected || today;
-  const start = new Date(day + "T00:00"),
-    end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const range = custom(day, day),
+    start = new Date(range.from),
+    end = new Date(range.to);
   const active = (e: Entry) =>
     history ? elapsed(e, now) : elapsed(e, now, +start, +end);
   const matches = reports
@@ -129,9 +164,16 @@ export default function Today({
           : active(e) > 0,
       );
   const archived = data?.archived ?? [];
-  const projects = unique([...entries.map((e) => e.project), ...archived]),
-    categories = unique(entries.map((e) => e.category)),
-    tags = unique(entries.flatMap((e) => e.tags));
+  const projects = unique([
+      ...entries.map((e) => e.project),
+      ...archived,
+      ...labels("Project"),
+    ]),
+    categories = unique([
+      ...entries.map((e) => e.category),
+      ...labels("Category"),
+    ]),
+    tags = unique([...entries.flatMap((e) => e.tags), ...labels("Tag")]);
   const recent: Entry[] = [];
   for (const e of entries) {
     if (
@@ -142,11 +184,22 @@ export default function Today({
       recent.push(e);
     if (recent.length === 3) break;
   }
-  const totals = new Map<string, number>();
-  for (const e of matches)
-    if (e.end_at && (history || Date.parse(e.end_at) <= +end))
-      for (const o of e.outcomes)
-        totals.set(o.unit, (totals.get(o.unit) ?? 0) + o.value);
+  const totals = aggregate(
+    matches.filter(
+      (e) => e.end_at && (history || Date.parse(e.end_at) <= +end),
+    ),
+  );
+  async function persist(path: string, value: object) {
+    try {
+      await api(path, { version: data!.settings_version, value });
+    } finally {
+      await sync();
+    }
+  }
+  const save = useCallback<Save>(
+    (change) => persist("settings", { ...prefs, ...change }),
+    [prefs, data?.settings_version, load],
+  );
   async function sync() {
     channel.current?.postMessage("changed");
     await load();
@@ -169,7 +222,10 @@ export default function Today({
       setBusy(false);
     }
   }
-  function action(name: string, repeat?: Entry) {
+  function action(
+    name: string,
+    repeat?: Pick<Entry, "title" | "project" | "category" | "tags">,
+  ) {
     void mutate(
       "timer",
       {
@@ -216,8 +272,10 @@ export default function Today({
           {[false, true].map((h) => (
             <button
               key={String(h)}
-              aria-pressed={!reports && history === h}
+              aria-pressed={!panel && !reports && history === h}
               onClick={() => {
+                panelSet(null);
+                setSaved(undefined);
                 showReports(false);
                 browse(h);
                 select("");
@@ -227,12 +285,36 @@ export default function Today({
               {h ? "History" : "Today"}
             </button>
           ))}
-          <button aria-pressed={reports} onClick={() => showReports(true)}>
+          <button
+            aria-pressed={reports}
+            onClick={() => {
+              panelSet(null);
+              showReports(true);
+            }}
+          >
             <ChartColumn size={17} />
             Reports
           </button>
+          {(["Goals", "Customize"] as const).map((v) => (
+            <button
+              key={v}
+              aria-pressed={panel === v}
+              onClick={() => {
+                showReports(false);
+                panelSet(v);
+                setSaved(undefined);
+              }}
+            >
+              {v === "Goals" ? (
+                <Target size={17} />
+              ) : (
+                <SlidersHorizontal size={17} />
+              )}
+              {v}
+            </button>
+          ))}
         </nav>
-        {!reports && !history && (
+        {!panel && !reports && !history && (
           <div className="nav">
             <button
               aria-label="Previous day"
@@ -273,7 +355,7 @@ export default function Today({
       {!data && !error && <p>Loading activities…</p>}
       {data && (
         <>
-          {((!reports && !history) || timer) && (
+          {((!panel && !reports && !history) || timer) && (
             <section className="tracker card" aria-label="Activity timer">
               <div className="line">
                 <div className="timer-label">
@@ -359,6 +441,21 @@ export default function Today({
                       {timer ? "Switch now" : "Start timer"}
                     </button>
                   </form>
+                  {prefs.templates.length > 0 && (
+                    <div className="recent">
+                      <small>Start from template</small>
+                      {prefs.templates.map((t) => (
+                        <button
+                          key={t.id}
+                          disabled={busy}
+                          onClick={() => action(timer ? "switch" : "start", t)}
+                        >
+                          <Play size={12} />
+                          {t.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {recent.length > 0 && (
                     <div className="recent">
                       <small>Repeat</small>
@@ -414,6 +511,7 @@ export default function Today({
           {draft && (
             <Editor
               draft={draft}
+              prefs={prefs}
               entries={entries}
               templates={data.templates}
               onTemplates={(templates) => {
@@ -431,8 +529,21 @@ export default function Today({
               }}
             />
           )}
-          {reports ? (
+          {panel === "Goals" ? (
+            <Goals
+              data={data}
+              prefs={prefs}
+              now={now}
+              save={(g) => persist("goals", g)}
+            />
+          ) : panel === "Customize" ? (
+            <Customize prefs={prefs} save={save} entries={entries} />
+          ) : reports ? (
             <Reports
+              prefs={prefs}
+              save={save}
+              initial={saved}
+              goals={data.goals}
               entries={entries}
               now={
                 timer?.state === "running"
@@ -525,24 +636,52 @@ export default function Today({
                   )}
                 </section>
               )}
-              <section className="stats">
-                <div>
-                  <Clock3 />
-                  Time tracked
-                  <strong>
-                    {duration(matches.reduce((s, e) => s + active(e), 0))}
-                  </strong>
-                </div>
-                <div>
-                  <Target />
-                  Results
-                  <strong>
-                    {Array.from(
-                      totals,
-                      ([k, v]) => v.toLocaleString() + " " + k,
-                    ).join(" · ") || "Unrecorded"}
-                  </strong>
-                </div>
+              <section className="dash">
+                {(history
+                  ? ["Time tracked", "Results"]
+                  : layout(prefs).filter((k) => !prefs.hidden.includes(k))
+                ).map((k) => {
+                  if (k === "Goals")
+                    return (
+                      <GoalSummary
+                        key={k}
+                        goals={data.goals}
+                        entries={entries}
+                        now={Math.min(now, +end)}
+                        at={Math.min(now, +end - 1)}
+                      />
+                    );
+                  const item = prefs.reports.find((r) => r.id === k);
+                  if (item)
+                    return (
+                      <PinnedReport
+                        key={k}
+                        item={item}
+                        entries={entries}
+                        now={now}
+                        open={() => {
+                          setSaved(item);
+                          showReports(true);
+                        }}
+                      />
+                    );
+                  return (
+                    <div className="card stat" key={k}>
+                      {k === "Results" ? <Target /> : <Clock3 />}
+                      {k}
+                      <strong>
+                        {k === "Results"
+                          ? Array.from(
+                              totals,
+                              ([k, v]) => v.toLocaleString() + " " + k,
+                            ).join(" · ") || "Unrecorded"
+                          : duration(
+                              matches.reduce((s, e) => s + active(e), 0),
+                            )}
+                      </strong>
+                    </div>
+                  );
+                })}
               </section>
               <div className="toolbar">
                 <h2>
@@ -551,6 +690,7 @@ export default function Today({
                     : day === today
                       ? "Today"
                       : start.toLocaleDateString(undefined, {
+                          ...dateOptions(),
                           month: "short",
                           day: "numeric",
                         })}{" "}
@@ -616,9 +756,34 @@ export default function Today({
                       <small>{e.state}</small>
                     )}
                   </div>
-                  {[e.project, e.category, ...e.tags.map((t) => "#" + t)]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  <div className="entry-labels">
+                    {[e.project, e.category, ...e.tags].map((name, i) => {
+                      const kind =
+                        i === 0 ? "Project" : i === 1 ? "Category" : "Tag";
+                      const color = prefs.labels.find(
+                        (l) => l.kind === kind && l.name === name,
+                      )?.color;
+                      return (
+                        name && (
+                          <span key={i}>
+                            {color && (
+                              <i
+                                className="swatch"
+                                style={{ background: color }}
+                              />
+                            )}
+                            {i > 1 ? "#" : ""}
+                            {name}
+                          </span>
+                        )
+                      );
+                    })}
+                  </div>
+                  {e.measurements?.map((m) => (
+                    <p key={m.id}>
+                      {fieldName(m)} · {m.value}
+                    </p>
+                  ))}
                   {e.notes && <p>{e.notes}</p>}
                   {e.intervals.length > 1 && (
                     <details>
@@ -637,7 +802,8 @@ export default function Today({
                   <div className="results">
                     {e.outcomes
                       .map((o) => o.value + " " + o.unit)
-                      .join(" · ") || "Results unrecorded"}
+                      .join(" · ") ||
+                      (e.measurements?.length ? "" : "Results unrecorded")}
                   </div>
                 </article>
               ))}

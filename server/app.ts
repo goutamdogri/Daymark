@@ -46,7 +46,7 @@ export function createApp(
         return res.sendStatus(403);
       next();
     },
-    express.json({ limit: "32kb" }),
+    express.json({ limit: "512kb" }),
   );
   app.use(
     [

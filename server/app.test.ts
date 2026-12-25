@@ -1,3 +1,4 @@
+import { defaults } from "../src/personal.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -129,6 +130,48 @@ test("private log, rotation, revocation and recovery", async (t) => {
       .status,
     204,
   );
+  const settings = {
+    version: initial.settings_version,
+    value: { ...defaults, zone: "Asia/Kolkata" },
+  };
+  assert.equal((await call("settings", settings, first.access)).status, 204);
+  assert.equal((await call("settings", settings, first.access)).status, 409);
+  const goal = {
+    id: crypto.randomUUID(),
+    name: "Study",
+    period: "Week",
+    target: 5,
+    metric: "",
+    category: "",
+    project: "",
+    start: "2026-12-01",
+    end: "2026-12-01",
+    pinned: true,
+    archived: false,
+  };
+  for (const target of [5, 9]) {
+    const snap = await history();
+    assert.equal(snap.preferences.zone, "Asia/Kolkata");
+    assert.equal(
+      (
+        await call(
+          "goals",
+          { version: snap.settings_version, value: { ...goal, target } },
+          first.access,
+        )
+      ).status,
+      204,
+    );
+  }
+  assert.deepEqual(
+    (await history()).goals.map((g: any) => g.target),
+    [5, 9],
+  );
+  const isolated = await (
+    await call("history", undefined, other.access)
+  ).json();
+  assert.deepEqual(isolated.goals, []);
+  assert.deepEqual(isolated.preferences, {});
   const pin = (name: string, pinned: boolean) =>
     call("result-templates", { name, pinned }, first.access);
   assert.deepEqual(await (await pin(" problems ", true)).json(), ["problems"]);
@@ -182,6 +225,15 @@ test("private log, rotation, revocation and recovery", async (t) => {
   assert.equal((await act("start", initial.version)).status, 409);
   const change = {
     ...focus,
+    measurements: [
+      {
+        id: crypto.randomUUID(),
+        name: "Focus",
+        kind: "Rating",
+        unit: "",
+        value: 4,
+      },
+    ],
     title: "Deep work",
     project: "Study",
     category: "Work",
@@ -191,6 +243,7 @@ test("private log, rotation, revocation and recovery", async (t) => {
   assert.equal((await call("entries", change, first.access)).status, 204);
   assert.equal((await call("entries", change, first.access)).status, 409);
   const updated = (await history()).entries.find((e: any) => e.id === focus.id);
+  assert.deepEqual(updated.measurements, change.measurements);
   assert.equal(updated.title, "Deep work");
   assert.equal(
     (

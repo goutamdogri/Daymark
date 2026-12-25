@@ -1,0 +1,313 @@
+.home .views,
+.home .toolbar {
+  flex-wrap: wrap;
+}
+.home .views {
+  max-width: 100%;
+}
+.home .views button {
+  padding: 9px 11px;
+}
+.dash {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.dash .card {
+  margin: 0;
+}
+.stat {
+  background: #194f43;
+  color: white;
+}
+.stat:has(.lucide-target) {
+  background: #d7e9dc;
+  color: #163c34;
+}
+.stat svg,
+.report-link svg {
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.stat:only-child,
+.goal-summary {
+  grid-column: 1/-1;
+}
+.personal {
+  max-width: 710px;
+  margin: 0 auto 40px;
+}
+.personal > .line,
+.subnav,
+.saved-reports,
+.saved-reports > .line {
+  margin-bottom: 16px;
+}
+.personal .card h3,
+.goal-summary h3 {
+  margin-top: 0;
+}
+.settings {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.subnav,
+.saved-links,
+.entry-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.subnav button,
+.saved-links span {
+  padding: 8px 13px;
+  border-radius: 24px;
+  background: #e3ede4;
+  font-size: 14px;
+}
+.subnav button[aria-pressed="true"] {
+  background: #194f43;
+  color: white;
+}
+.saved-links span {
+  display: inline-flex;
+  gap: 10px;
+  max-width: 100%;
+}
+.saved-links button,
+.report-link {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.card .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.card .check input {
+  flex: none;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: #26745c;
+}
+.personal input[type="color"] {
+  padding: 4px;
+  height: 48px;
+}
+.personal :is(input, select),
+dialog select {
+  max-width: 100%;
+  min-width: 0;
+}
+.personal label,
+.saved-reports label,
+dialog label {
+  display: block;
+}
+.personal .minor,
+.setting-item,
+.goal-card + .goal-card {
+  border-top: 1px solid #8ca69b42;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.setting-item {
+  padding: 10px 0;
+  margin: 0;
+}
+.setting-item:first-of-type {
+  margin-top: 14px;
+}
+.goal-card {
+  font-variant-numeric: tabular-nums;
+}
+.goal-card b {
+  font-size: 17px;
+}
+.goal-card progress {
+  display: block;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 8px;
+  width: 100%;
+  height: 9px;
+  margin: 14px 0 10px;
+  background: #e4ece6;
+}
+.goal-card progress::-webkit-progress-bar {
+  background: transparent;
+}
+.goal-card progress::-webkit-progress-value {
+  background: #36916d;
+  border-radius: 8px;
+}
+.goal-card progress::-moz-progress-bar {
+  background: #36916d;
+}
+.goal-date label {
+  margin: 0;
+}
+.report-link {
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: left;
+  border: 1px solid #adcaba;
+}
+.report-link b {
+  font: 26px Georgia;
+}
+.report-link:hover {
+  text-decoration: none;
+  border-color: #26745c;
+}
+.swatch {
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.entry-labels {
+  font-size: 14px;
+}
+:root[data-theme="Dark"] {
+  color-scheme: dark;
+}
+[data-theme="Dark"] body {
+  background: #101e1b;
+  color: #e6f2eb;
+}
+[data-theme="Dark"] .reports {
+  --wash: #263f36;
+  --ink: #95dbb8;
+  --muted: #abc5bb;
+  --rule: #38544c;
+}
+[data-theme="Dark"]
+  :is(
+    .card,
+    dialog,
+    .account-menu,
+    .account-trigger,
+    .rp-metric,
+    .views,
+    .saved-links span,
+    .subnav button
+  ) {
+  background: #1a302a;
+  color: #e6f2eb;
+  border-color: #355249;
+}
+[data-theme="Dark"]
+  :is(
+    input,
+    select,
+    .recent button,
+    .actions button:not(.primary),
+    .views button[aria-pressed="true"],
+    .subnav button[aria-pressed="true"]
+  ) {
+  background: #2d4940;
+  color: #ecf9ef;
+  border-color: #507368;
+}
+[data-theme="Dark"]
+  :is(
+    small,
+    .timer-label,
+    .results,
+    .minor,
+    summary,
+    button,
+    .rp-periods button,
+    .rp-dates-note,
+    .home h2 small,
+    label
+  ) {
+  color: #b1d7c5;
+}
+[data-theme="Dark"] :is(.primary, .rp-periods button[aria-pressed="true"]) {
+  background: #9bdbbc;
+  color: #123b30;
+}
+[data-theme="Dark"] :is(.stat, aside) {
+  background: #205444;
+  color: #effdf5;
+}
+[data-theme="Dark"] input::placeholder {
+  color: #acc6ba;
+}
+@media (max-width: 680px) {
+  .home .views {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+  }
+  .home .views button {
+    flex-direction: column;
+    font-size: clamp(10px, 2.8vw, 13px);
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .dash {
+    grid-template-columns: 1fr;
+  }
+  .personal .row label {
+    width: 100%;
+  }
+  .subnav {
+    gap: 5px;
+  }
+  .subnav button {
+    padding: 7px 10px;
+  }
+}
+.personal select,
+dialog select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #c9d9d1;
+  border-radius: 10px;
+  padding: 11px;
+  margin: 6px 0;
+}
+[data-theme="Dark"] .account-panel {
+  background: #1a302a;
+  color: #e6f2eb;
+  border-color: #355249;
+}
+.metric-options {
+  font-size: 14px;
+  margin-top: 15px;
+}
+.metric-options summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.metric-options .actions {
+  gap: 14px;
+}
+.reports .rp-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+[data-theme="Dark"]
+  .reports
+  :is(.rp-calendar button, .rp-timeline small, .rp-track, th) {
+  background: #254439;
+  color: #c2e0d2;
+}
+[data-theme="Dark"] .reports .rp-metrics .rp-metric:first-child {
+  background: #205444;
+}
+[data-theme="Dark"] .reports :is(input, select) {
+  background: #2d4940;
+  color: #ecf9ef;
+}

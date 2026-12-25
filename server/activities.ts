@@ -1,3 +1,4 @@
+import { personal, measurement } from "./personal.ts";
 import type express from "express";
 import type { Express } from "express";
 import type { PoolClient } from "pg";
@@ -18,6 +19,7 @@ const interval = z.object({
 });
 const resultName = z.string().trim().min(1).max(64);
 const entry = metadata.extend({
+  measurements: z.array(measurement).max(50).default([]),
   notes: z.string().max(4000),
   outcomes: z
     .array(
@@ -36,7 +38,7 @@ const command = z.object({
 });
 const stale = "This activity has changed. Refresh and try again.";
 class Conflict extends Error {}
-const columns = `id,title,notes,project,category,tags,start_at,end_at,outcomes,revision,state,
+const columns = `id,measurements,title,notes,project,category,tags,start_at,end_at,outcomes,revision,state,
  (SELECT json_agg(json_build_object('start_at',lower(r),'end_at',upper(r)) ORDER BY lower(r)) FROM unnest(active) r) AS intervals`;
 
 // Serialize every write for the same owner, including manual edits during a break.
@@ -70,6 +72,7 @@ async function checkOverlap(c: PoolClient, owner: string, id: string) {
     );
 }
 export function activities(app: Express) {
+  personal(app);
   app.get("/api/entries", async (req, res) => {
     const from = z.iso.datetime({ offset: true }).parse(req.query.from),
       to = z.iso.datetime({ offset: true }).parse(req.query.to);
@@ -92,7 +95,7 @@ export function activities(app: Express) {
     const {
       rows: [data],
     } = await db.query(
-      `SELECT activity_version AS snapshot,timer_version AS version,archived_projects AS archived,result_templates AS templates,clock_timestamp() AS now,
+      `SELECT preferences, preference_version AS settings_version,goal_versions AS goals,activity_version AS snapshot,timer_version AS version,archived_projects AS archived,result_templates AS templates,clock_timestamp() AS now,
  COALESCE((SELECT json_agg(e ORDER BY e.start_at DESC) FROM (SELECT ${columns} FROM entries WHERE owner=$1 AND deleted_at IS NULL) e),'[]') AS entries
  FROM accounts WHERE id=$1 AND activity_version IS DISTINCT FROM $2::uuid`,
       [res.locals.session.owner, known],
@@ -228,16 +231,17 @@ export function activities(app: Express) {
       e.project,
       e.category,
       e.tags,
+      JSON.stringify(e.measurements),
     ];
     await locked(owner, async (c) => {
       const saved = edit
         ? await c.query(
-            `UPDATE entries SET title=$2,notes=$3,start_at=$4,end_at=$5,outcomes=$6,active=$7,project=$8,category=$9,tags=$10,revision=gen_random_uuid()
- WHERE owner=$1 AND id=$11 AND revision=$12 AND state='finished' AND deleted_at IS NULL RETURNING id`,
+            `UPDATE entries SET title=$2,notes=$3,start_at=$4,end_at=$5,outcomes=$6,active=$7,project=$8,category=$9,tags=$10,measurements=$11,revision=gen_random_uuid()
+ WHERE owner=$1 AND id=$12 AND revision=$13 AND state='finished' AND deleted_at IS NULL RETURNING id`,
             [...values, edit.id, edit.revision],
           )
         : await c.query(
-            `INSERT INTO entries(owner,title,notes,start_at,end_at,outcomes,active,project,category,tags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+            `INSERT INTO entries(owner,title,notes,start_at,end_at,outcomes,active,project,category,tags,measurements) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
             values,
           );
       if (!saved.rowCount) throw new Conflict(stale);

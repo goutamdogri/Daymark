@@ -1,3 +1,7 @@
+import { calendar, dateOptions, dayIndex, zoned } from "./calendar";
+import { SavedReports, filterReport } from "./SavedReports";
+import { GoalSummary } from "./Goals";
+import type { Save, Saved, Preferences, Goal } from "./personal";
 import { useState, useRef, memo, useEffect } from "react";
 import {
   ChevronLeft,
@@ -33,17 +37,21 @@ const duration = (ms: number) => (ms > 0 && ms < 1000 ? "<1s" : hhmmss(ms));
 const periods: Period[] = ["Day", "Week", "Month", "Year", "Custom"];
 const date = (time: number) =>
   new Date(time).toLocaleDateString(undefined, {
+    ...dateOptions(),
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 const short = (time: number) =>
   new Date(time).toLocaleDateString(undefined, {
+    ...dateOptions(),
     month: "short",
     day: "numeric",
   });
 const hour = (time: number) =>
   new Date(time).toLocaleTimeString([], {
+    ...dateOptions(),
+    hour12: !calendar.hour24,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -182,13 +190,15 @@ function Graph({ data, period, range, group, metric, pick, now }: GraphProps) {
   const caption = (b: Bucket) =>
     group === "Month"
       ? new Date(b.range.from).toLocaleDateString(undefined, {
+          ...dateOptions(),
           month: "short",
           ...(period === "Custom" ? { year: "2-digit" } : {}),
         })
       : group === "Year"
-        ? String(new Date(b.range.from).getFullYear())
+        ? String(zoned(b.range.from).year)
         : period === "Week"
           ? new Date(b.range.from).toLocaleDateString(undefined, {
+              ...dateOptions(),
               weekday: "short",
             })
           : short(b.range.from);
@@ -259,13 +269,14 @@ function Graph({ data, period, range, group, metric, pick, now }: GraphProps) {
         </div>
       ) : month ? (
         <div className="rp-calendar">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Week"].map(
-            (d) => (
-              <small key={d}>{d}</small>
-            ),
-          )}
+          {(calendar.sunday
+            ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Week"]
+            : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Week"]
+          ).map((d) => (
+            <small key={d}>{d}</small>
+          ))}
           {weeks.map((week) => {
-            const first = new Date(week.range.from).getDay();
+            const first = dayIndex(week.range.from);
             return (
               <div className="rp-week" key={week.range.from}>
                 {Array.from({ length: 7 }, (_, i) => {
@@ -273,7 +284,7 @@ function Graph({ data, period, range, group, metric, pick, now }: GraphProps) {
                     dayCount({ from: range.from, to: week.range.from + 1 }) -
                     1 +
                     i -
-                    ((first + 6) % 7);
+                    first;
                   const b = series[idx];
                   if (
                     !b ||
@@ -430,10 +441,18 @@ function Breakdown({
 }
 
 function Reports({
+  prefs,
+  save,
+  initial,
+  goals,
   entries,
   now,
   edit,
 }: {
+  prefs: Preferences;
+  save: Save;
+  initial?: Saved;
+  goals: Goal[];
   entries: Entry[];
   now: number;
   edit: (e: Entry) => void;
@@ -455,6 +474,8 @@ function Reports({
     tag: "",
     search: "",
   });
+  const [hiddenMetrics, hide] = useState<string[]>([]);
+  const visible = (name: string) => !hiddenMetrics.includes(name);
   const [selected, drill] = useState<Drill>();
   useEffect(() => {
     drill(undefined);
@@ -466,6 +487,21 @@ function Reports({
       details.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
     );
   }
+  function loadSaved(r: Saved) {
+    hide(r.hiddenMetrics);
+    periodSet(r.period);
+    move(r.anchor);
+    setDates(r.dates);
+    compare(r.comparison);
+    setBase(r.baseline);
+    groupBy(r.group);
+    setMetric(r.metric);
+    filter(r.filters);
+    drill(undefined);
+  }
+  useEffect(() => {
+    if (initial) loadSaved(initial);
+  }, [initial]);
   const reset = () => drill(undefined);
   const range =
     period === "Custom"
@@ -485,15 +521,7 @@ function Reports({
   const ok =
     (period !== "Custom" || valid(range)) &&
     (!comparing || comparison !== "Custom dates" || valid(prior));
-  const source = entries.filter(
-    (e) =>
-      (!filters.project || filters.project === e.project) &&
-      (!filters.category || filters.category === e.category) &&
-      (!filters.tag || e.tags.includes(filters.tag)) &&
-      [e.title, e.notes].some((t) =>
-        t.toLowerCase().includes(filters.search.trim().toLowerCase()),
-      ),
-  );
+  const source = filterReport(entries, filters);
   const current = report(ok ? source : [], range, now);
   const before = ok && comparing ? report(source, prior, now) : undefined;
   const units = unique([
@@ -664,7 +692,52 @@ function Reports({
             Clear filters
           </button>
         </div>
+        <details className="metric-options">
+          <summary>Visible metrics</summary>
+          <div className="actions">
+            {[
+              "Active time",
+              "Sessions",
+              "Active days",
+              "Daily average",
+              "Results",
+              "Goals",
+            ].map((name) => (
+              <label className="check" key={name}>
+                <input
+                  type="checkbox"
+                  checked={visible(name)}
+                  onChange={() =>
+                    hide(
+                      visible(name)
+                        ? [...hiddenMetrics, name]
+                        : hiddenMetrics.filter((k) => k !== name),
+                    )
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </details>
       </section>
+      <SavedReports
+        prefs={prefs}
+        save={save}
+        current={{
+          hiddenMetrics,
+          period,
+          anchor,
+          dates,
+          group,
+          metric,
+          comparison: comparison as Saved["comparison"],
+          baseline,
+          filters,
+        }}
+        load={loadSaved}
+        valid={ok}
+      />
       {!ok ? (
         <div role="alert">
           Choose valid dates in order, ending today or earlier.
@@ -694,66 +767,88 @@ function Reports({
                     : ""}
               </>
             )}{" "}
-            · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            ·{" "}
+            {calendar.zone || Intl.DateTimeFormat().resolvedOptions().timeZone}
           </div>
+          {visible("Goals") && (
+            <GoalSummary
+              goals={goals}
+              entries={source}
+              scope={range}
+              now={now}
+              at={Math.min(now, range.to - 1)}
+            />
+          )}
           <section className="rp-metrics">
-            <Metric
-              name="Active time"
-              value={current.ms}
-              base={before?.ms}
-              time
-            />
-            <Metric
-              name="Sessions"
-              value={current.rows.length}
-              base={before?.rows.length}
-            />
-            <Metric
-              name="Active days"
-              value={current.days.size}
-              base={before?.days.size}
-            />
-            <Metric
-              name="Daily average"
-              value={current.average}
-              base={before?.average}
-              time
-            />
+            {visible("Active time") && (
+              <Metric
+                name="Active time"
+                value={current.ms}
+                base={before?.ms}
+                time
+              />
+            )}
+            {visible("Sessions") && (
+              <Metric
+                name="Sessions"
+                value={current.rows.length}
+                base={before?.rows.length}
+              />
+            )}
+            {visible("Active days") && (
+              <Metric
+                name="Active days"
+                value={current.days.size}
+                base={before?.days.size}
+              />
+            )}
+            {visible("Daily average") && (
+              <Metric
+                name="Daily average"
+                value={current.average}
+                base={before?.average}
+                time
+              />
+            )}
           </section>
-          <small className="rp-average">
-            Daily average includes all {current.count} elapsed{" "}
-            {current.count === 1 ? "day" : "days"}, including days without
-            activity.
-          </small>
-          <section className="card rp-outcomes">
-            <div className="line">
-              <h3>Results</h3>
-              {before && units.length > 0 && (
-                <small>Missing results are unrecorded.</small>
-              )}
-            </div>
-            {!units.length && <small>Unrecorded</small>}
-            <div className="rp-units">
-              {units.map((u) => (
-                <Metric
-                  key={u}
-                  name={u}
-                  value={current.results.get(u)}
-                  base={before?.results.get(u)}
-                />
-              ))}
-            </div>
-          </section>
+          {visible("Daily average") && (
+            <small className="rp-average">
+              Daily average includes all {current.count} elapsed{" "}
+              {current.count === 1 ? "day" : "days"}, including days without
+              activity.
+            </small>
+          )}
+          {visible("Results") && (
+            <section className="card rp-outcomes">
+              <div className="line">
+                <h3>Results</h3>
+                {before && units.length > 0 && (
+                  <small>Missing results are unrecorded.</small>
+                )}
+              </div>
+              {!units.length && <small>Unrecorded</small>}
+              <div className="rp-units">
+                {units.map((u) => (
+                  <Metric
+                    key={u}
+                    name={u}
+                    value={current.results.get(u)}
+                    base={before?.results.get(u)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
           <div className="rp-display">
             {period !== "Day" && (
               <label>
                 Chart metric
                 <select
-                  value={current.results.has(metric) ? metric : ""}
+                  value={metric}
                   onChange={(e) => setMetric(e.target.value)}
                 >
                   <option value="">Active time</option>
-                  {[...current.results.keys()].map((u) => (
+                  {unique([...current.results.keys(), metric]).map((u) => (
                     <option key={u}>{u}</option>
                   ))}
                 </select>
@@ -784,7 +879,7 @@ function Reports({
               period={period}
               range={range}
               group={effective}
-              metric={current.results.has(metric) ? metric : ""}
+              metric={metric}
               now={now}
               pick={pick}
             />

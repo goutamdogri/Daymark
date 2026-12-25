@@ -36,7 +36,7 @@ export async function verifyDatabase() {
   const {
     rows: [row],
   } = await db.query(
-    "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='accounts' AND column_name='activity_version') AS ready",
+    "SELECT current_schema AS schema, current_user AS role, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='daymark' AND table_name='accounts' AND column_name='preference_version') AS ready",
   );
   if (row.schema !== "daymark" || row.role !== "daymark_api" || !row.ready)
     throw Error("Supabase schema or role mismatch");

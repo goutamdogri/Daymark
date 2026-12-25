@@ -133,7 +133,59 @@ try {
     await page.locator("dialog").waitFor({ state: "hidden" });
     await click("Clear");
     await page.getByRole("heading", { name: "Duplicate reading" }).waitFor();
+    await click("Goals");
+    await click("New goal");
+    await page.getByLabel("Goal name").fill("Practice target");
+    await page.getByLabel("Track").selectOption("Result");
+    await page.getByLabel("Result name").fill("problems");
+    await page.getByLabel("Target amount").fill("10");
+    await click("Save goal");
+    await page.getByText("2 problems remaining").waitFor();
+    await click("Customize");
+    await page.getByLabel("Theme").selectOption("Dark");
+    await page.getByLabel("Use 24-hour time").check();
+    await click("Save preferences");
+    await page.locator('html[data-theme="Dark"]').waitFor();
+    await click("Dashboard");
+    await click("Move up Results");
+    await page.locator(".setting-item").first().getByText("Results").waitFor();
+    await click("Reset layout");
+    await page
+      .locator(".setting-item")
+      .first()
+      .getByText("Time tracked")
+      .waitFor();
+    await click("Fields");
+    await page.getByLabel("Field name").fill("Focus");
+    await page.getByLabel("Type").selectOption("Rating");
+    await click("Add field");
+    await page.getByRole("button", { name: /Remove Focus/ }).waitFor();
+    await click("Templates");
+    await page.getByLabel("Activity name").fill("Study session");
+    await page.getByLabel(/Focus/).check();
+    await click("Save template");
+    await page.getByRole("button", { name: "Remove Study session" }).waitFor();
+    await click("History");
+    await click("Log activity");
+    await page
+      .getByLabel("Activity template")
+      .selectOption({ label: "Study session" });
+    await page.getByRole("spinbutton", { name: /Focus/ }).fill("4");
+    await page.fill("[name=start]", "2023-01-02T11:00");
+    await page.fill("[name=end]", "2023-01-02T12:00");
+    await click("Save activity");
+    await page.getByText("Focus · avg / 5 · 4").waitFor();
     await click("Reports");
+    await click("Save report");
+    await page.getByLabel("Report name").fill("Weekly review");
+    await click("Save view");
+    await page
+      .getByRole("button", { name: "Weekly review", exact: true })
+      .waitFor();
+    await page.reload();
+    await page.getByText("2 problems remaining").waitFor();
+    await page.locator('html[data-theme="Dark"]').waitFor();
+    await page.locator(".report-link").click();
     await page.getByText("Daily trend").waitFor();
     assert.equal(await page.locator(".rp-bars button").count(), 7);
     await page.locator(".rp-bars button:enabled").last().click();

@@ -1,3 +1,5 @@
+import type { Field } from "../server/personal";
+import { zoned, parseLocal, dayIndex } from "./calendar";
 import { dateKey, duration, type Entry } from "./activity";
 
 export type Period = "Day" | "Week" | "Month" | "Year" | "Custom";
@@ -9,24 +11,25 @@ export type Row = {
   ms: number;
   results: Map<string, number>;
 };
-export const midnight = (key: string) => +new Date(key + "T00:00");
+export const midnight = (key: string) => parseLocal(key + "T00:00");
 export const keyOf = (time: number) => dateKey(new Date(time));
 
 // Calendar arithmetic uses local midnights, including 23- and 25-hour days.
 export function floor(time: number, group: Group) {
-  const d = new Date(time);
-  d.setHours(0, 0, 0, 0);
-  if (group === "Week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  if (group === "Month") d.setDate(1);
-  if (group === "Year") d.setMonth(0, 1);
-  return +d;
+  const d = zoned(time);
+  if (group === "Week")
+    return d
+      .startOf("day")
+      .minus({ days: dayIndex(time) })
+      .toMillis();
+  return d
+    .startOf(group === "Year" ? "year" : group === "Month" ? "month" : "day")
+    .toMillis();
 }
 export function shift(time: number, group: Group, n: number) {
-  const d = new Date(time);
-  if (group === "Year") d.setFullYear(d.getFullYear() + n);
-  else if (group === "Month") d.setMonth(d.getMonth() + n);
-  else d.setDate(d.getDate() + n * (group === "Week" ? 7 : 1));
-  return +d;
+  return zoned(time)
+    .plus({ [group.toLowerCase()]: n })
+    .toMillis();
 }
 export function dayCount({ from, to }: Range) {
   const serial = (t: number) => Date.parse(keyOf(t) + "T00:00Z") / 86400000;
@@ -44,37 +47,39 @@ export function previous(period: Period, range: Range, now: number): Range {
     return { from: shift(range.from, "Day", -dayCount(range)), to: range.from };
   const from = shift(range.from, period, -1);
   if (now >= range.to) return { from, to: range.from };
-  const current = new Date(now);
-  const aligned = new Date(from);
-  if (period === "Year") aligned.setMonth(current.getMonth());
-  if (period === "Year" || period === "Month") {
-    const max = new Date(
-      aligned.getFullYear(),
-      aligned.getMonth() + 1,
-      0,
-    ).getDate();
-    aligned.setDate(Math.min(max, current.getDate()));
-  } else if (period === "Week")
-    aligned.setDate(aligned.getDate() + ((current.getDay() + 6) % 7));
-  aligned.setHours(
-    current.getHours(),
-    current.getMinutes(),
-    current.getSeconds(),
-    current.getMilliseconds(),
-  );
-  return { from, to: Math.min(range.from, +aligned) };
+  return { from, to: Math.min(range.from, shift(now, period, -1)) };
 }
 
 function add(map: Map<string, number>, name: string, value: number) {
   map.set(name, (map.get(name) ?? 0) + value);
 }
 
+export const fieldName = (f: Field) =>
+  f.name +
+  (f.unit ? " (" + f.unit + ")" : "") +
+  (f.kind === "Rating" ? " · avg / 5" : "");
+
+export function aggregate(entries: Entry[]) {
+  const totals = new Map<string, number>(),
+    counts = new Map<string, number>();
+  for (const e of entries) {
+    for (const o of e.outcomes) add(totals, o.unit, o.value);
+    for (const m of e.measurements ?? []) {
+      if (typeof m.value !== "number") continue;
+      const key = fieldName(m);
+      add(totals, key, m.value);
+      if (m.kind === "Rating") add(counts, key, 1);
+    }
+  }
+  counts.forEach((n, k) => totals.set(k, totals.get(k)! / n));
+  return totals;
+}
 // An outcome belongs to the final active instant, even for an exact midnight stop.
 export function report(entries: Entry[], range: Range, now: number) {
   const from = range.from,
     to = Math.min(now, range.to);
   const rows: Row[] = [],
-    results = new Map<string, number>(),
+    completed: Entry[] = [],
     days = new Map<number, number>();
   let ms = 0;
   for (const entry of entries) {
@@ -99,22 +104,27 @@ export function report(entries: Entry[], range: Range, now: number) {
       }
     }
     if (!total) continue;
-    const values = new Map<string, number>();
+    let values = new Map<string, number>();
     if (
       entry.end_at &&
       Date.parse(entry.end_at) <= to &&
       Date.parse(entry.end_at) > from
     ) {
-      for (const o of entry.outcomes) {
-        add(values, o.unit, o.value);
-        add(results, o.unit, o.value);
-      }
+      completed.push(entry);
+      values = aggregate([entry]);
     }
     rows.push({ entry, spans, ms: total, results: values });
     ms += total;
   }
   const count = to > from ? dayCount({ from, to }) : 0;
-  return { rows, results, days, ms, count, average: count ? ms / count : 0 };
+  return {
+    rows,
+    results: aggregate(completed),
+    days,
+    ms,
+    count,
+    average: count ? ms / count : 0,
+  };
 }
 export type Report = ReturnType<typeof report>;
 export function buckets(data: Report, range: Range, group: Group) {
@@ -124,6 +134,7 @@ export function buckets(data: Report, range: Range, group: Group) {
       range: Range;
       ms: number;
       results: Map<string, number>;
+      completed: Entry[];
       projects: Map<string, number>;
     }
   >();
@@ -133,6 +144,7 @@ export function buckets(data: Report, range: Range, group: Group) {
       range: { from: Math.max(at, range.from), to: Math.min(next, range.to) },
       ms: 0,
       results: new Map(),
+      completed: [],
       projects: new Map(),
     });
     at = next;
@@ -153,10 +165,13 @@ export function buckets(data: Report, range: Range, group: Group) {
       const bucket = index.get(
         floor(Date.parse(row.entry.end_at!) - 1, group),
       )!;
-      row.results.forEach((v, k) => add(bucket.results, k, v));
+      bucket.completed.push(row.entry);
     }
   }
-  return [...index.values()];
+  return [...index.values()].map(({ completed, ...bucket }) => ({
+    ...bucket,
+    results: aggregate(completed),
+  }));
 }
 export type Bucket = ReturnType<typeof buckets>[number];
 export const formatResults = (results: Map<string, number>) =>
@@ -164,6 +179,15 @@ export const formatResults = (results: Map<string, number>) =>
   "Unrecorded";
 export function csv(rows: Row[]) {
   const units = [...new Set(rows.flatMap((r) => [...r.results.keys()]))];
+  const texts = [
+    ...new Set(
+      rows.flatMap((r) =>
+        (r.entry.measurements ?? [])
+          .filter((m) => m.kind === "Text")
+          .map(fieldName),
+      ),
+    ),
+  ];
   const values = [
     [
       "Activity",
@@ -175,6 +199,7 @@ export function csv(rows: Row[]) {
       "Active intervals (UTC)",
       "Active milliseconds",
       "Duration (HH:MM:SS)",
+      ...texts.map((t) => "Text: " + t),
       ...units.map((u) => "Result: " + u),
     ],
     ...rows.map(({ entry: e, spans, ms, results }) => [
@@ -194,6 +219,11 @@ export function csv(rows: Row[]) {
         .join(" | "),
       ms,
       duration(ms),
+      ...texts.map(
+        (t) =>
+          e.measurements?.find((m) => m.kind === "Text" && fieldName(m) === t)
+            ?.value ?? "",
+      ),
       ...units.map((u) => results.get(u) ?? ""),
     ]),
   ];

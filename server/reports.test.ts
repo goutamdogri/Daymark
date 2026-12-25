@@ -129,3 +129,65 @@ test("running sessions share a cutoff and CSV is scoped and escaped", () => {
   assert.ok(output.includes("00:27:00"));
   assert.ok(!output.includes("2026-12-23"));
 });
+
+import { configureCalendar } from "../src/calendar.ts";
+import { progress, versionsAt, type Goal } from "../src/personal.ts";
+test("weekly study targets preserve earlier versions and scoped partial periods", () => {
+  const g: Goal = {
+    id: "a",
+    name: "Study",
+    project: "Work",
+    category: "",
+    start: "2026-12-21",
+    end: "2026-12-31",
+    period: "Week",
+    metric: "tasks",
+    target: 10,
+    effective: "2026-12-21T00:00Z",
+    pinned: true,
+    archived: false,
+  };
+  const next = { ...g, target: 15, effective: "2026-12-25T00:00Z" };
+  assert.deepEqual(versionsAt([g, next], now), [g]);
+  assert.deepEqual(versionsAt([g, next], Date.parse(next.effective)), [next]);
+  const e = entry(["2026-12-21T09:00", "2026-12-21T10:15"]);
+  const rows = [e, { ...e, project: "Other" }];
+  const p = progress(g, rows, now, now, custom("2026-12-21", "2026-12-21"));
+  assert.equal(p.partial, true);
+  assert.equal(p.remaining, 7);
+  assert.equal(
+    progress({ ...g, metric: "", target: 5 }, rows, now, now).actual,
+    1.25,
+  );
+});
+test("ratings are averaged per bucket, counts sum, text is exported", () => {
+  const rows = [3, 4, 5].map((value, i) => {
+    const e = entry([
+      "2026-12-2" + (i === 2 ? 2 : 1) + "T09:00",
+      "2026-12-2" + (i === 2 ? 2 : 1) + "T09:45",
+    ]);
+    e.measurements = [
+      { id: "1", kind: "Rating", name: "Focus", value, unit: "" },
+      { id: "2", kind: "Count", name: "Read", unit: "pages", value },
+      { id: "3", kind: "Text", name: "Review", unit: "", value: "Excellent" },
+    ];
+    return e;
+  });
+  const r = preset("Week", now),
+    data = report(rows, r, now);
+  assert.equal(data.results.get("Focus · avg / 5"), 4);
+  assert.equal(data.results.get("Read (pages)"), 12);
+  assert.equal(buckets(data, r, "Day")[0].results.get("Focus · avg / 5"), 3.5);
+  assert.match(csv(data.rows), /Excellent/);
+});
+test("configured zone and week start set report boundaries", () => {
+  configureCalendar({ zone: "Asia/Kolkata", sunday: true, hour24: true });
+  try {
+    assert.equal(
+      new Date(preset("Week", now).from).toISOString(),
+      "2026-12-19T18:30:00.000Z",
+    );
+  } finally {
+    configureCalendar({ zone: "", sunday: false, hour24: false });
+  }
+});
