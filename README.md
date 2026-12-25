@@ -58,6 +58,10 @@ On another machine, securely provision DATABASE_URL for that role in .env.databa
 - Run `npm test` for API checks and `npm run test:browser` for the built app. Install Chromium with `npx playwright install chromium` or set CHROME to an existing browser executable.
 - Both commands require PostgreSQL server tools and `pg_virtualenv` (available in Debian/Ubuntu’s postgresql-common package). Each run creates a temporary cluster, applies the Supabase migrations, captures mail locally and removes the cluster on exit. Tests ignore DATABASE_URL.
 
+## Release and recovery
+
+Run `npm run test:release` for the complete local release check, including an encrypted backup and restore drill and HTTPS browser tests. The browser test also needs OpenSSL. See the [release and recovery guide](deploy/README.md) for backup keys, restore safeguards, health checks and optional deployment templates.
+
 ## Hosting
 
 Set APP_ORIGIN to the public HTTPS origin without a trailing slash, plus DATABASE_URL, MAIL_FROM and GMAIL_APP_PASSWORD. Run `npm run build` and `npm start` behind a TLS reverse proxy to loopback port 5173 or the configured PORT. Configure proxy rate limiting, backups and mail delivery before public deployment.

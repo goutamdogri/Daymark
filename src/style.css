@@ -468,3 +468,35 @@ h3 {
 .code-actions {
   margin-top: 18px;
 }
+
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+.rp-details:focus-visible {
+  outline: 3px solid #b76b22;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (max-width: 680px) {
+  input,
+  select,
+  .home input,
+  .home select,
+  .home dialog input[type="datetime-local"] {
+    font-size: 16px;
+  }
+  .home .actions button,
+  .home .rp-periods button,
+  .home .nav button {
+    min-height: 40px;
+    min-width: 36px;
+  }
+}

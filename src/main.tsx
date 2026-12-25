@@ -307,11 +307,33 @@ function Auth() {
 
 function App() {
   const [user, set] = useState<Session | null | undefined>();
+  const [unavailable, showRetry] = useState(false);
+  function reconnect() {
+    showRetry(false);
+    authenticate().catch(() => showRetry(true));
+  }
   useEffect(() => {
     subscribe(set);
-    authenticate().catch(() => set(null));
+    reconnect();
   }, []);
-  return user === undefined ? null : user ? (
+  if (user === undefined)
+    return (
+      <main className="home">
+        <Brand />
+        {unavailable ? (
+          <section className="card">
+            <h2>Unable to connect</h2>
+            <p>Check your connection and try again.</p>
+            <button className="primary" onClick={reconnect}>
+              Try again
+            </button>
+          </section>
+        ) : (
+          <p role="status">Checking your session…</p>
+        )}
+      </main>
+    );
+  return user ? (
     <Today key={user.owner} user={user} brand={<Brand />} />
   ) : (
     <Auth />

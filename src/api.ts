@@ -41,7 +41,8 @@ export function authenticate(input?: unknown, previous?: Session) {
       );
       publish(next);
     } catch (e) {
-      if (!input) publish(null);
+      if (!input && e instanceof Error && "status" in e && e.status === 401)
+        publish(null);
       throw e;
     }
   });

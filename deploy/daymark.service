@@ -1,0 +1,24 @@
+[Unit]
+Description=Daymark web application
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=daymark
+Group=daymark
+WorkingDirectory=/opt/daymark
+EnvironmentFile=/etc/daymark/app.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -7,7 +7,7 @@ import { db, verifyDatabase } from "./db.ts";
 import { once } from "node:events";
 
 test("private log, rotation, revocation and recovery", async (t) => {
-  const origin = "http://localhost:5173";
+  const origin = "https://daymark.test";
   const messages = new Map<string, string>();
   const app = createApp(origin, async (to, code) => {
     messages.set(to, code);
@@ -42,10 +42,29 @@ test("private log, rotation, revocation and recovery", async (t) => {
       },
       body: JSON.stringify(body),
     });
+  for (const path of ["healthz", "readyz"]) {
+    const response: Response = await fetch(
+      "http://127.0.0.1:" + addr.port + "/" + path,
+    );
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.match(
+      response.headers.get("content-security-policy")!,
+      /frame-ancestors 'none'/,
+    );
+  }
   const password = "example-password-123";
   async function login(email: string) {
     const r = await call("auth/login", { email, password });
     assert.equal(r.status, 200);
+    const cookie = r.headers.get("set-cookie")!;
+    for (const flag of [
+      "HttpOnly",
+      "Secure",
+      "SameSite=Strict",
+      "Path=/api/auth",
+    ])
+      assert(cookie.includes(flag));
     return {
       access: (await r.json()).access,
       cookie: r.headers.get("set-cookie")!.split(";")[0],

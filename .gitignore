@@ -4,3 +4,9 @@ dist/
 .pgdata/
 *.log
 .env.database
+
+backups/
+*.dmbackup
+*.partial
+.env.*
+!.env.example

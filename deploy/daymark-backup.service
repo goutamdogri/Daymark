@@ -1,0 +1,20 @@
+[Unit]
+Description=Create encrypted Daymark data backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=daymark-backup
+Group=daymark-backup
+WorkingDirectory=/opt/daymark
+EnvironmentFile=/etc/daymark/backup.env
+Environment=NODE_ENV=production
+StateDirectory=daymark-backup
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node --import tsx server/backup.ts backup /var/lib/daymark-backup
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077

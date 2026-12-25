@@ -29,6 +29,33 @@ export function createApp(
   mailReady: () => boolean = () => true,
 ) {
   const app = express();
+  app.disable("x-powered-by");
+  if (origin.startsWith("https://")) {
+    app.set("trust proxy", "loopback");
+    app.use((_req, res, next) => {
+      res.set({
+        "Content-Security-Policy":
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      });
+      next();
+    });
+  }
+  app.get("/healthz", (_req, res) => {
+    res.set("Cache-Control", "no-store").sendStatus(204);
+  });
+  app.get("/readyz", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await db.query("SELECT preference_version FROM daymark.accounts LIMIT 0");
+      res.sendStatus(204);
+    } catch {
+      res.sendStatus(503);
+    }
+  });
   const cookie = {
     httpOnly: true,
     secure: origin.startsWith("https:"),

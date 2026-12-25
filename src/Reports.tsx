@@ -336,6 +336,7 @@ function Graph({ data, period, range, group, metric, pick, now }: GraphProps) {
               <button
                 key={b.range.from}
                 disabled={!b.ms}
+                aria-label={label(b.range) + " · " + text(b)}
                 title={
                   label(b.range) +
                   " · " +
@@ -480,12 +481,12 @@ function Reports({
   useEffect(() => {
     drill(undefined);
   }, [today]);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const details = useRef<HTMLElement>(null);
   function pick(d: Drill) {
+    returnFocus.current = document.activeElement as HTMLElement;
     drill(d);
-    requestAnimationFrame(() =>
-      details.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
-    );
+    requestAnimationFrame(() => details.current?.focus());
   }
   function loadSaved(r: Saved) {
     hide(r.hiddenMetrics);
@@ -887,11 +888,21 @@ function Reports({
           {!!current.ms && (
             <Breakdown data={current} range={range} pick={pick} />
           )}
-          <section ref={details} className="card rp-details">
+          <section
+            tabIndex={-1}
+            aria-label="Activity details"
+            ref={details}
+            className="card rp-details"
+          >
             <div className="line">
               <h3>Activities · {subset.rows.length}</h3>
               {selected && (
-                <button onClick={reset}>
+                <button
+                  onClick={() => {
+                    reset();
+                    returnFocus.current?.focus();
+                  }}
+                >
                   Clear selection <X size={16} />
                 </button>
               )}

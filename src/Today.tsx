@@ -76,6 +76,7 @@ export default function Today({
     [project, choose] = useState(""),
     [category, categorize] = useState(""),
     [tag, tagged] = useState("");
+  const [loadError, setLoadError] = useState("");
   const known = useRef("");
   const offset = useRef(0),
     sequence = useRef(0);
@@ -86,14 +87,16 @@ export default function Today({
       const snapshot: Snapshot = await api(
         known.current ? "history?known=" + known.current : "history",
       );
-      if (n !== sequence.current || !snapshot) return;
+      if (n !== sequence.current) return;
+      setLoadError("");
+      if (!snapshot) return;
       known.current = snapshot.snapshot;
       offset.current = Date.parse(snapshot.now) - Date.now();
       tick(Date.now() + offset.current);
       configureCalendar({ ...defaults, ...snapshot.preferences });
       set(snapshot);
     } catch (e: any) {
-      if (n === sequence.current) fail(e.message);
+      if (n === sequence.current) setLoadError(e.message);
     }
   }, []);
   useEffect(() => {
@@ -106,11 +109,13 @@ export default function Today({
     }, 30000);
     const pulse = setInterval(() => tick(Date.now() + offset.current), 1000);
     window.addEventListener("focus", load);
+    window.addEventListener("online", load);
     return () => {
       bus.close();
       clearInterval(sync);
       clearInterval(pulse);
       window.removeEventListener("focus", load);
+      window.removeEventListener("online", load);
       sequence.current++;
     };
   }, [user.owner, load]);
@@ -352,7 +357,13 @@ export default function Today({
           </button>
         </div>
       )}
-      {!data && !error && <p>Loading activities…</p>}
+      {loadError && (
+        <div role="alert">
+          Could not refresh activities. {loadError}{" "}
+          <button onClick={() => void load()}>Retry</button>
+        </div>
+      )}
+      {!data && !error && !loadError && <p>Loading activities…</p>}
       {data && (
         <>
           {((!panel && !reports && !history) || timer) && (

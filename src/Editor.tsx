@@ -1,7 +1,7 @@
 import { parseLocal } from "./calendar";
 import { fieldName, type Preferences } from "./personal";
 import ResultFields from "./ResultFields";
-import { useRef, useEffect, useState, type FormEvent } from "react";
+import { useRef, useLayoutEffect, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
 import { api } from "./api";
 import { dateKey, local, stamp, type Entry } from "./activity";
@@ -49,8 +49,10 @@ export default function Editor({
   }
   const editing = e && !duplicate;
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
   }, []);
   const [pinning, setPinning] = useState(false);
   const [busy, setBusy] = useState(false),

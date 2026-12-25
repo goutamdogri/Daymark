@@ -1,5 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:https";
+import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { createApp } from "./app.ts";
 import { db, verifyDatabase } from "./db.ts";
@@ -8,24 +12,63 @@ import { randomUUID } from "node:crypto";
 await verifyDatabase();
 let code = "";
 let deliveries = 0;
-const base = "http://127.0.0.1:54321";
-const server = createApp(base, async (_, value) => {
-  deliveries++;
-  code = value;
-})
-  .use(express.static("dist"))
-  .listen(54321, "127.0.0.1");
+const base = "https://127.0.0.1:54321";
+const tls = await mkdtemp(join(tmpdir(), "daymark-tls-"));
+async function testCredentials() {
+  try {
+    const key = join(tls, "key.pem"),
+      cert = join(tls, "cert.pem");
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-keyout",
+        key,
+        "-out",
+        cert,
+        "-days",
+        "1",
+        "-subj",
+        "/CN=127.0.0.1",
+        "-addext",
+        "subjectAltName=IP:127.0.0.1",
+      ],
+      { stdio: "pipe" },
+    );
+    return { key: await readFile(key), cert: await readFile(cert) };
+  } finally {
+    await rm(tls, { recursive: true, force: true });
+  }
+}
+const server = createServer(
+  await testCredentials(),
+  createApp(base, async (_, value) => {
+    deliveries++;
+    code = value;
+  }).use(express.static("dist")),
+).listen(54321, "127.0.0.1");
 const email = randomUUID() + "@example.org";
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
   try {
     const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      timezoneId: "UTC",
       viewport: { width: 1280, height: 820 },
     });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
-    page.on("pageerror", console.error);
+    const errors: Error[] = [];
+    context.on("weberror", (e) => errors.push(e.error()));
+    await page.route("**/api/auth/refresh", (route) => route.abort(), {
+      times: 1,
+    });
     await page.goto(base);
+    await page.getByRole("button", { name: "Try again" }).click();
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
     const start = async (button: string) => {
@@ -310,6 +353,85 @@ try {
     await page.fill("[name=password]", "a-different-test-password");
     await click("Sign in");
     await page.waitForSelector("article");
+    // Seed a complete previous calendar year without a long sequence of UI writes.
+    const year = new Date().getUTCFullYear() - 1;
+    const days =
+      new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? 366 : 365;
+    await db.query(
+      `INSERT INTO entries(owner,title,notes,project,start_at,end_at,active,outcomes)
+ SELECT id,'Daily study','','Course',d,d+interval '1 hour',tstzmultirange(tstzrange(d,d+interval '1 hour')),'[{"unit":"problems","value":2}]'
+ FROM accounts CROSS JOIN generate_series($2::timestamptz,$3::timestamptz,interval '1 day') d WHERE email=$1`,
+      [email, year + "-01-01T10:00Z", year + "-12-31T10:00Z"],
+    );
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.reload();
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await button("Log activity").press("Enter");
+    await page.locator("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    assert(
+      await button("Log activity").evaluate(
+        (b) => b === document.activeElement,
+      ),
+    );
+    await button("Reports").press("Enter");
+    await button("Year").press("Space");
+    await button("Previous period").press("Enter");
+    await page.getByLabel("Report project").selectOption("Course");
+    await page
+      .locator(".rp-metrics")
+      .getByText(days + ":00:00", { exact: true })
+      .waitFor();
+    assert.equal(await page.locator(".rp-details tbody tr").count(), days);
+    assert.equal(await page.locator(".rp-bars button:enabled").count(), 12);
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+    const december = page.locator(".rp-bars button").last();
+    await december.press("Enter");
+    await page.getByRole("region", { name: "Activity details" }).waitFor();
+    await page.locator(".rp-details:focus").waitFor();
+    assert.equal(await page.locator(".rp-details tbody tr").count(), 31);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.locator(".rp-bars button:focus").waitFor();
+    assert.equal(await page.locator(".rp-details tbody tr").count(), days);
+    await click("Today");
+    const peer = await context.newPage();
+    await peer.goto(base);
+    await peer.waitForSelector("article");
+    const wake = () =>
+      Promise.all(
+        [page, peer].map((tab) =>
+          tab.evaluate(() => window.dispatchEvent(new Event("focus"))),
+        ),
+      );
+    await db.query(
+      "UPDATE sessions SET access_until=now()-interval '1 minute' WHERE owner=(SELECT id FROM accounts WHERE email=$1)",
+      [email],
+    );
+    const renewed = [page, peer].map((tab) =>
+      tab.waitForResponse((r) => r.url().includes("/api/history") && r.ok()),
+    );
+    await wake();
+    await Promise.all(renewed);
+    await db.query(
+      "UPDATE sessions SET idle_until=now()-interval '1 minute' WHERE owner=(SELECT id FROM accounts WHERE email=$1)",
+      [email],
+    );
+    await wake();
+    await Promise.all(
+      [page, peer].map((tab) => tab.waitForSelector("[name=password]")),
+    );
+    await peer.close();
+    await page.fill("[name=email]", email);
+    await page.fill("[name=password]", "a-different-test-password");
+    await click("Sign in");
+    await page.waitForSelector("article");
+    assert.deepEqual(errors, []);
+    console.log(
+      "Verified mobile annual report, keyboard focus, connection retry and two-tab session expiry.",
+    );
     await click("Account");
     await click("Sign out everywhere");
     await page.waitForSelector("[name=password]");
