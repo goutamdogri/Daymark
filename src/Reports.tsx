@@ -67,12 +67,12 @@ const compact = (ms: number) =>
         ? Math.max(1, Math.round(ms / 1000)) + "s"
         : "0";
 const palette = [
-  "#1d6553",
-  "#e3a454",
-  "#80b693",
-  "#896a99",
-  "#568ca6",
-  "#b86a58",
+  "var(--series-0, #1d6553)",
+  "var(--series-1, #e3a454)",
+  "var(--series-2, #80b693)",
+  "var(--series-3, #896a99)",
+  "var(--series-4, #568ca6)",
+  "var(--series-5, #b86a58)",
 ];
 const num = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 6 });
@@ -301,7 +301,9 @@ function Graph({ data, period, range, group, metric, pick, now }: GraphProps) {
                       onClick={() => select(b)}
                       style={{
                         background: heat
-                          ? "rgba(24,100,79," + (0.14 + 0.86 * heat) + ")"
+                          ? "rgba(var(--heat,24,100,79)," +
+                            (0.14 + 0.86 * heat) +
+                            ")"
                           : undefined,
                         color: heat > 0.55 ? "white" : undefined,
                       }}

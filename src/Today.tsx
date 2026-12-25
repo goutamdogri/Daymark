@@ -270,10 +270,7 @@ export default function Today({
     <main className="home">
       <header>
         {brand}
-        <AccountMenu email={user.email} />
-      </header>
-      <div className="toolbar">
-        <nav className="views">
+        <nav className="views" aria-label="Main navigation">
           {[false, true].map((h) => (
             <button
               key={String(h)}
@@ -319,31 +316,32 @@ export default function Today({
             </button>
           ))}
         </nav>
-        {!panel && !reports && !history && (
-          <div className="nav">
-            <button
-              aria-label="Previous day"
-              onClick={() => select(dateKey(new Date(+start - 1)))}
-            >
-              <ChevronLeft />
-            </button>
-            <input
-              aria-label="Day"
-              type="date"
-              max={today}
-              value={day}
-              onChange={(e) => select(e.target.value)}
-            />
-            <button
-              aria-label="Next day"
-              disabled={day >= today}
-              onClick={() => select(dateKey(end))}
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        )}
-      </div>
+        <AccountMenu email={user.email} />
+      </header>
+      {!panel && !reports && !history && (
+        <div className="nav day-picker">
+          <button
+            aria-label="Previous day"
+            onClick={() => select(dateKey(new Date(+start - 1)))}
+          >
+            <ChevronLeft />
+          </button>
+          <input
+            aria-label="Day"
+            type="date"
+            max={today}
+            value={day}
+            onChange={(e) => select(e.target.value)}
+          />
+          <button
+            aria-label="Next day"
+            disabled={day >= today}
+            onClick={() => select(dateKey(end))}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert">
           {error}{" "}

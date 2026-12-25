@@ -13,6 +13,7 @@ import {
 import Scene from "./Scene";
 import { request, publish, authenticate, subscribe, type Session } from "./api";
 import "./style.css";
+import "./dark.css";
 
 function Brand() {
   return (

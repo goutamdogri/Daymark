@@ -110,6 +110,18 @@ try {
     await page.fill("[name=value1]", "8");
     await click("Save activity");
     await page.waitForSelector("article");
+    async function checkTimeCard() {
+      const card = page.locator(".stat").filter({ hasText: "Time tracked" });
+      assert.match(await card.locator("strong").innerText(), /^\d+:\d{2}:\d{2}$/);
+      const colors = await card.evaluate((el) => [
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el).color,
+        getComputedStyle(el.querySelector("strong")!).color,
+      ]);
+      assert.notEqual(colors[0], colors[1]);
+      assert.notEqual(colors[0], colors[2]);
+    }
+    await checkTimeCard();
     await page.reload();
     await page.waitForSelector("article");
     await click("Log activity");
@@ -151,6 +163,7 @@ try {
     await click("Stop");
     await page.getByRole("button", { name: "Start timer" }).waitFor();
     await click("History");
+    await checkTimeCard();
     await page.fill('[aria-label="Search history"]', "Read docs");
     await click("Edit Read docs");
     assert.equal(await page.locator("input[name=start]").count(), 2);
@@ -176,7 +189,44 @@ try {
     await page.locator("dialog").waitFor({ state: "hidden" });
     await click("Clear");
     await page.getByRole("heading", { name: "Duplicate reading" }).waitFor();
+    async function checkLayout(view: string) {
+      for (const width of [1440, 880, 768, 375, 320]) {
+        await page.setViewportSize({ width, height: 820 });
+        const result = await page.evaluate(() => {
+          const [nav, brand, profile, header, title, card] = [
+            "header .views",
+            "header .brand",
+            "header .account",
+            "header",
+            ".personal h2",
+            ".personal .card",
+          ].map((selector) =>
+            document.querySelector(selector)!.getBoundingClientRect(),
+          );
+          return {
+            fits: document.documentElement.scrollWidth <= innerWidth,
+            aligned:
+              Math.abs(title.left - header.left) < 1 &&
+              Math.abs(card.left - header.left) < 1 &&
+              Math.abs(card.right - header.right) < 1,
+            nav:
+              innerWidth > 860
+                ? nav.left >= brand.right &&
+                  nav.right <= profile.left &&
+                  Math.abs(nav.left + nav.width / 2 - innerWidth / 2) < 1
+                : nav.top >= brand.bottom,
+          };
+        });
+        assert.deepEqual(
+          result,
+          { fits: true, aligned: true, nav: true },
+          view + " " + width + JSON.stringify(result),
+        );
+      }
+      await page.setViewportSize({ width: 1280, height: 820 });
+    }
     await click("Goals");
+    await checkLayout("goals");
     await click("New goal");
     await page.getByLabel("Goal name").fill("Practice target");
     await page.getByLabel("Track").selectOption("Result");
@@ -189,6 +239,7 @@ try {
     await page.getByLabel("Use 24-hour time").check();
     await click("Save preferences");
     await page.locator('html[data-theme="Dark"]').waitFor();
+    await checkLayout("customize");
     await click("Dashboard");
     await click("Move up Results");
     await page.locator(".setting-item").first().getByText("Results").waitFor();
@@ -209,6 +260,7 @@ try {
     await click("Save template");
     await page.getByRole("button", { name: "Remove Study session" }).waitFor();
     await click("History");
+    await checkTimeCard();
     await click("Log activity");
     await page
       .getByLabel("Activity template")
@@ -292,6 +344,7 @@ try {
       );
     }
     await click("Today");
+    await checkTimeCard();
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByText("8 problems").first().waitFor();

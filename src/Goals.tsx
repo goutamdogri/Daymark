@@ -176,16 +176,29 @@ export default function Goals({
       <div className="line">
         <h2>Goals</h2>
         {draft === undefined && (
-          <button
-            className="primary"
-            onClick={() => {
-              setDate("");
-              edit(null);
-            }}
-          >
-            <Plus size={16} />
-            New goal
-          </button>
+          <div className="goal-tools">
+            <label>
+              <span>Review date</span>
+              <input
+                type="date"
+                max={today}
+                value={date || today}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            {date && <button onClick={() => setDate("")}>Back to today</button>}
+
+            <button
+              className="primary"
+              onClick={() => {
+                setDate("");
+                edit(null);
+              }}
+            >
+              <Plus size={16} />
+              New goal
+            </button>
+          </div>
         )}
       </div>
       {draft !== undefined ? (
@@ -319,18 +332,6 @@ export default function Goals({
         </form>
       ) : (
         <>
-          <div className="line goal-date">
-            <label>
-              Review date
-              <input
-                type="date"
-                max={today}
-                value={date || today}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            {date && <button onClick={() => setDate("")}>Back to today</button>}
-          </div>
           {!items.length && (
             <section className="card empty">
               <Target />

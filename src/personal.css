@@ -17,7 +17,7 @@
 .dash .card {
   margin: 0;
 }
-.stat {
+.card.stat {
   background: #194f43;
   color: white;
 }
@@ -35,7 +35,7 @@
   grid-column: 1/-1;
 }
 .personal {
-  max-width: 710px;
+  width: 100%;
   margin: 0 auto 40px;
 }
 .personal > .line,
@@ -149,9 +149,74 @@ dialog label {
 .goal-card progress::-moz-progress-bar {
   background: #36916d;
 }
-.goal-date label {
+.personal > .line:first-child {
+  min-height: 49px;
+  margin-bottom: 24px;
+}
+.day-picker {
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.goal-tools,
+.goal-tools label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin: 0;
 }
+.goal-tools {
+  flex-wrap: wrap;
+}
+.goal-tools input {
+  width: auto;
+  height: 49px;
+}
+.personal form :is(input:not([type="checkbox"]), select) {
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 400;
+}
+.personal .row {
+  gap: 18px;
+}
+.personal .row label {
+  margin: 0;
+}
+.personal .settings .minor {
+  justify-content: flex-end;
+}
+@media (max-width: 680px) {
+  .personal .row {
+    gap: 8px;
+  }
+  .goal-tools {
+    width: 100%;
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .goal-tools label {
+    flex: 1;
+    min-width: 0;
+  }
+  .goal-tools label span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .goal-tools input {
+    width: 100%;
+    padding-inline: 8px;
+  }
+  .goal-tools button:not(.primary) {
+    order: 3;
+  }
+  .goal-tools .primary {
+    padding-inline: 12px;
+  }
+  .personal form :is(input:not([type="checkbox"]), select) {
+    font-size: 16px;
+  }
+}
+
 .report-link {
   align-items: flex-start;
   flex-direction: column;
@@ -174,73 +239,6 @@ dialog label {
 }
 .entry-labels {
   font-size: 14px;
-}
-:root[data-theme="Dark"] {
-  color-scheme: dark;
-}
-[data-theme="Dark"] body {
-  background: #101e1b;
-  color: #e6f2eb;
-}
-[data-theme="Dark"] .reports {
-  --wash: #263f36;
-  --ink: #95dbb8;
-  --muted: #abc5bb;
-  --rule: #38544c;
-}
-[data-theme="Dark"]
-  :is(
-    .card,
-    dialog,
-    .account-menu,
-    .account-trigger,
-    .rp-metric,
-    .views,
-    .saved-links span,
-    .subnav button
-  ) {
-  background: #1a302a;
-  color: #e6f2eb;
-  border-color: #355249;
-}
-[data-theme="Dark"]
-  :is(
-    input,
-    select,
-    .recent button,
-    .actions button:not(.primary),
-    .views button[aria-pressed="true"],
-    .subnav button[aria-pressed="true"]
-  ) {
-  background: #2d4940;
-  color: #ecf9ef;
-  border-color: #507368;
-}
-[data-theme="Dark"]
-  :is(
-    small,
-    .timer-label,
-    .results,
-    .minor,
-    summary,
-    button,
-    .rp-periods button,
-    .rp-dates-note,
-    .home h2 small,
-    label
-  ) {
-  color: #b1d7c5;
-}
-[data-theme="Dark"] :is(.primary, .rp-periods button[aria-pressed="true"]) {
-  background: #9bdbbc;
-  color: #123b30;
-}
-[data-theme="Dark"] :is(.stat, aside) {
-  background: #205444;
-  color: #effdf5;
-}
-[data-theme="Dark"] input::placeholder {
-  color: #acc6ba;
 }
 @media (max-width: 680px) {
   .home .views {
@@ -279,11 +277,6 @@ dialog select {
   padding: 11px;
   margin: 6px 0;
 }
-[data-theme="Dark"] .account-panel {
-  background: #1a302a;
-  color: #e6f2eb;
-  border-color: #355249;
-}
 .metric-options {
   font-size: 14px;
   margin-top: 15px;
@@ -298,16 +291,10 @@ dialog select {
 .reports .rp-metrics {
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
 }
-[data-theme="Dark"]
-  .reports
-  :is(.rp-calendar button, .rp-timeline small, .rp-track, th) {
-  background: #254439;
-  color: #c2e0d2;
-}
-[data-theme="Dark"] .reports .rp-metrics .rp-metric:first-child {
-  background: #205444;
-}
-[data-theme="Dark"] .reports :is(input, select) {
-  background: #2d4940;
-  color: #ecf9ef;
+@media (max-width: 460px) {
+  .subnav button {
+    flex: 1 0 28%;
+    padding: 10px 5px;
+    font-size: 13px;
+  }
 }

@@ -1,0 +1,199 @@
+:root[data-theme="Dark"] {
+  color-scheme: dark;
+  --page: #12141a;
+  --panel: #1d2029;
+  --raised: #282d39;
+  --line: #393f4e;
+  --text: #f1f3fa;
+  --secondary: #b6bece;
+  --accent: #a2baff;
+  --selection: #334267;
+  --progress: #89a9ff;
+}
+
+[data-theme="Dark"] body {
+  background: var(--page);
+  color: var(--text);
+}
+[data-theme="Dark"] .home {
+  &
+    :is(
+      header,
+      .result-fields,
+      .setting-item,
+      .minor,
+      .goal-card,
+      .templates button
+    ) {
+    border-color: var(--line);
+  }
+  &
+    :is(
+      .card,
+      dialog,
+      .account-panel,
+      .account-trigger,
+      .result-options,
+      .views,
+      .rp-metric,
+      .subnav button
+    ) {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--line);
+  }
+  & dialog::backdrop {
+    background: #060811aa;
+  }
+  & :is(button, summary) {
+    color: var(--accent);
+  }
+  &
+    :is(
+      small,
+      .minor,
+      .timer-label,
+      .results,
+      .views button,
+      .subnav button,
+      .rp-periods button,
+      .reports label,
+      .empty
+    ) {
+    color: var(--secondary);
+  }
+  & :is(input, select) {
+    background: #171a22;
+    border-color: #454d60;
+    color: var(--text);
+    accent-color: var(--accent);
+  }
+  & input::placeholder {
+    color: #929db2;
+  }
+  & :focus-visible {
+    outline-color: var(--accent);
+  }
+  &
+    :is(
+      .identity,
+      .saved-links span,
+      .templates span,
+      .actions button:not(.primary),
+      .recent button,
+      .account-panel button:hover,
+      .account-panel button:focus-visible,
+      .result-row button:hover,
+      .result-options [role="option"]:hover,
+      .result-options [aria-selected="true"],
+      .pin-name[aria-pressed="true"],
+      aside
+    ) {
+    background: var(--raised);
+    color: var(--text);
+  }
+  &
+    :is(
+      .views button,
+      .subnav button,
+      .account-trigger,
+      .actions button:not(.primary),
+      .recent button
+    ):hover {
+    background: #303645;
+    color: var(--text);
+    text-decoration: none;
+  }
+  & :is(.views button, .subnav button)[aria-pressed="true"],
+  & .avatar,
+  & .account-trigger[aria-expanded="true"] {
+    background: var(--selection);
+    color: #e5ebff;
+  }
+  & :is(.primary, .rp-periods button[aria-pressed="true"]) {
+    background: var(--accent);
+    color: #121b34;
+  }
+  & .primary:hover {
+    background: #bed0ff;
+  }
+  & .account-panel button:last-of-type {
+    color: #ffa7a2;
+  }
+  & [role="alert"] {
+    background: #422731;
+    color: #ffc4c2;
+  }
+  & [role="alert"] button {
+    color: inherit;
+  }
+  & .stat,
+  & .rp-metrics .rp-metric:first-child {
+    background: #283651;
+    color: var(--text);
+  }
+  & .stat:has(.lucide-target) {
+    background: #332e49;
+    color: var(--text);
+  }
+  & .stat svg {
+    color: #b3c8ff;
+  }
+  & .stat:has(.lucide-target) svg {
+    color: #cdbeff;
+  }
+  & .goal-card progress {
+    background: var(--line);
+  }
+  & .goal-card progress::-webkit-progress-value {
+    background: var(--progress);
+  }
+  & .goal-card progress::-moz-progress-bar {
+    background: var(--progress);
+  }
+  & .reports {
+    --ink: var(--accent);
+    --wash: var(--raised);
+    --rule: var(--line);
+    --muted: var(--secondary);
+    --heat: 67, 101, 181;
+    --series-0: #87aaff;
+    --series-1: #f4bc78;
+    --series-2: #8cd5e4;
+    --series-3: #c4a2ff;
+    --series-4: #a5b1c2;
+    --series-5: #f29ca8;
+    &
+      :is(
+        .rp-calendar button,
+        .rp-timeline small,
+        .rp-track,
+        th,
+        .rp-units .rp-metric
+      ) {
+      background: var(--wash);
+      color: var(--text);
+    }
+    &
+      :is(
+        .rp-bars button:disabled,
+        .rp-calendar button:disabled,
+        .rp-metrics .rp-metric:first-child small
+      ) {
+      color: var(--secondary);
+    }
+    & .rp-calendar .rp-week-total {
+      background: var(--selection);
+      color: var(--text);
+    }
+    & .rp-calendar small {
+      color: inherit;
+    }
+    & :is(.rp-fill, .rp-meter i) {
+      background: var(--progress);
+    }
+    & .rp-bars button:is(:hover, :focus-visible) .rp-fill {
+      background: #c4a2ff;
+    }
+  }
+}

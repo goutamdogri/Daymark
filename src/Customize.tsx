@@ -112,7 +112,7 @@ export default function Customize({
         <h2>Customize</h2>
         <span role="status">{busy ? "Saving…" : notice}</span>
       </div>
-      <nav className="subnav">
+      <nav className="subnav" aria-label="Customization sections">
         {sections.map((s) => (
           <button
             key={s}
@@ -182,28 +182,30 @@ export default function Customize({
             {section === "Display" && (
               <>
                 <h3>Appearance and calendar</h3>
-                <label>
-                  Theme
-                  <select name="theme" defaultValue={p.theme}>
-                    <option>Light</option>
-                    <option>Dark</option>
-                    <option>System</option>
-                  </select>
-                </label>
-                <label>
-                  Time zone
-                  <select name="zone" defaultValue={p.zone}>
-                    <option value="">Browser default</option>
-                    {unique([
-                      "UTC",
-                      "Asia/Kolkata",
-                      ...Intl.supportedValuesOf("timeZone"),
-                      p.zone,
-                    ]).map((z) => (
-                      <option key={z}>{z}</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="row">
+                  <label>
+                    Theme
+                    <select name="theme" defaultValue={p.theme}>
+                      <option>Light</option>
+                      <option>Dark</option>
+                      <option>System</option>
+                    </select>
+                  </label>
+                  <label>
+                    Time zone
+                    <select name="zone" defaultValue={p.zone}>
+                      <option value="">Browser default</option>
+                      {unique([
+                        "UTC",
+                        "Asia/Kolkata",
+                        ...Intl.supportedValuesOf("timeZone"),
+                        p.zone,
+                      ]).map((z) => (
+                        <option key={z}>{z}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <label className="check">
                   <input
                     type="checkbox"
