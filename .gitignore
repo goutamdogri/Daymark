@@ -10,3 +10,4 @@ backups/
 *.partial
 .env.*
 !.env.example
+.vercel

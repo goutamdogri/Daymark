@@ -1,0 +1,11 @@
+.env*
+backups/
+*.dmbackup
+*.partial
+*.log
+.pgdata/
+.codex/
+.agents/
+.aws/
+deploy/
+supabase/

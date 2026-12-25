@@ -1,3 +1,4 @@
+import { mailRelay } from "./relay.ts";
 import { sendCode, verifySMTP, mailReady } from "./mail.ts";
 import express from "express";
 
@@ -13,13 +14,19 @@ if (
     !process.env.DATABASE_URL)
 )
   throw Error("Configure HTTPS APP_ORIGIN and DATABASE_URL");
-if (prod || process.env.GMAIL_APP_PASSWORD) await verifySMTP();
-else
+const render = prod && process.env.RENDER === "true";
+const relayKey = process.env.MAIL_RELAY_KEY;
+if (render && !relayKey) throw Error("Missing MAIL_RELAY_KEY");
+if (!relayKey && (prod || process.env.GMAIL_APP_PASSWORD)) await verifySMTP();
+else if (!relayKey)
   console.warn("Gmail SMTP credentials missing. Email delivery is disabled.");
-const app = createApp(origin, sendCode, mailReady);
+const app = relayKey
+  ? createApp(origin, mailRelay(origin, relayKey))
+  : createApp(origin, sendCode, mailReady);
+if (render) app.set("trust proxy", 1);
 await verifyDatabase();
-if (prod) app.use(express.static("dist"));
-else
+if (prod && !render) app.use(express.static("dist"));
+else if (!prod)
   app.use(
     (
       await (
@@ -29,7 +36,9 @@ else
       })
     ).middlewares,
   );
-const server = app.listen(port, "127.0.0.1", () => console.log(origin));
+const server = app.listen(port, render ? "0.0.0.0" : "127.0.0.1", () =>
+  console.log(origin),
+);
 
 function shutdown() {
   server.close(async () => {
